@@ -119,6 +119,20 @@ return function () {
             FsTest::assert($newPage && strpos($newPage->post_content, '[fluent_support_portal]') !== false && $newPage->ID != $pageId, 'new portal page');
         });
 
+        FsTest::case('settings: dates stay the app\'s own unless the site chose WordPress', function () use ($rest) {
+            $settings = new \FluentSupport\App\Services\EmailNotification\Settings();
+
+            // Stored settings from a release without the key.
+            Helper::updateOption('global_business_settings', ['portal_page_id' => 1, 'ticket_link_portal_migrated' => 'yes']);
+            $current = $settings->globalBusinessSettings(false);
+            FsTest::assertSame('fluent_support', $current['date_time_format_source'], 'default');
+
+            foreach (['fluent_support' => 'fluent_support', 'wordpress' => 'wordpress', 'x' => 'fluent_support'] as $sent => $stored) {
+                FsTest::assertHealthy($rest('POST', '/settings', ['settings_key' => 'global_business_settings', 'settings' => ['date_time_format_source' => $sent] + $current]), 'save');
+                FsTest::assertSame($stored, Helper::getOption('global_business_settings')['date_time_format_source'], $sent);
+            }
+        });
+
         FsTest::case('settings: the install step saves data sharing and sends the opt-in', function () use ($rest, $http) {
             $result = null;
             $hits = $http(function () use ($rest, &$result) {
@@ -193,6 +207,31 @@ return function () {
             FsTest::assert(is_array($rest('GET', '/settings/integration-statuses')['data']['connections'] ?? null), 'connections');
             FsTest::assert(is_array($rest('GET', '/settings/settings-menu')['data']), 'menu');
             FsTest::assert(is_array($rest('GET', '/settings/pages')['data']['pages'] ?? null), 'pages');
+        });
+
+        FsTest::case('settings: setup sends no settings of a mailbox the agent is restricted from', function () use ($rest, $adminId, &$userIds, &$pageIds) {
+            $first = MailBox::orderBy('id', 'ASC')->first();
+            $secret = FsFactory::mailbox();
+            $open = FsFactory::mailbox();
+            $login = FsTest::uniq('fs-settings');
+            $userId = wp_insert_user(['user_login' => $login, 'user_pass' => wp_generate_password(24, true, true), 'user_email' => $login . '@example.test', 'role' => 'subscriber']);
+            $userIds[] = $userId;
+            FsFactory::agent(['user_id' => $userId])->updateMeta('agent_restrictions', ['businessBoxRestrictions' => 'yes', 'restrictedBusinessBoxes' => [$first->id, $secret->id]]);
+            PermissionManager::attachPermissions($userId, ['fst_manage_settings']);
+            $pageId = wp_insert_post(['post_title' => 'FS portal', 'post_type' => 'page', 'post_status' => 'publish']);
+            $pageIds[] = $pageId;
+            wp_set_current_user($userId);
+            PermissionManager::currentUserPermissions(false);
+            try {
+                $result = $rest('POST', '/settings/setup', ['mailbox' => ['name' => 'Support', 'email' => 'support@example.test', 'box_type' => 'web'], 'global_settings' => ['create_portal_page' => 'no', 'portal_page_id' => $pageId]]);
+                FsTest::assertHealthy($result, 'setup');
+                FsTest::assertSame(['id' => (int) $first->id], $result['data']['mailbox'], 'the restricted existing mailbox: its id only');
+                $ids = array_map('intval', array_column($result['data']['mailboxes'], 'id'));
+                FsTest::assert(!in_array((int) $first->id, $ids, true) && !in_array((int) $secret->id, $ids, true) && in_array((int) $open->id, $ids, true), 'the list leaves restricted mailboxes out');
+            } finally {
+                wp_set_current_user($adminId);
+                PermissionManager::currentUserPermissions(false);
+            }
         });
 
         FsTest::case('settings: agents without fst_manage_settings are refused', function () use ($rest, $adminId, &$userIds) {

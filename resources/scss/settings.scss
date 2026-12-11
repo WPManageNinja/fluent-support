@@ -257,6 +257,15 @@
     }
   }
 
+  // The help under a radio group reads like the help under a checkbox.
+  .fs_date_format_field .fc_inline_help {
+    font-weight: 400;
+    font-size: 12px;
+    line-height: 16px;
+    color: var(--fs-text-secondary, #525866);
+    margin: 0;
+  }
+
   // Inline help text
   .fc_inline_help {
     font-size: 14px;

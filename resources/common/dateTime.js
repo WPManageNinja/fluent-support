@@ -1,5 +1,6 @@
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
+import { siteFormat } from './wpDateFormat';
 
 dayjs.extend(utc);
 
@@ -15,5 +16,5 @@ export function formatUtcTime(timestamp, short = false) {
         return '';
     }
 
-    return dayjs.unix(timestamp).utc().format(short ? 'ddd h:mm A' : 'ddd, MMM D · h:mm A') + ' UTC';
+    return dayjs.unix(timestamp).utc().format((short ? 'ddd ' : `ddd, ${siteFormat('short', 'MMM D')} · `) + siteFormat('time', 'h:mm A')) + ' UTC';
 }

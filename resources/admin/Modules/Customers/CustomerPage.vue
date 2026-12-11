@@ -115,7 +115,7 @@
                                 </el-table-column>
                                 <el-table-column :label="$t('Last Update')" width="150">
                                     <template #default="{ row }">
-                                        <span :title="dateTimeFormat(row.updated_at, 'DD MMM YYYY, hh:mm A')">
+                                        <span :title="dateTimeFormat(row.updated_at, $siteFormat('datetime', 'DD MMM YYYY, hh:mm A'))">
                                             {{ $timeDiff(row.updated_at) }}
                                         </span>
                                     </template>
@@ -210,7 +210,7 @@
                                 </li>
                                 <li>
                                     <span class="fs_customer_detail_label">{{ $t('Created at') }}</span>
-                                    <span class="fs_customer_detail_value">{{ dateTimeFormat(customer.created_at, 'DD MMM YYYY') }}</span>
+                                    <span class="fs_customer_detail_value">{{ dateTimeFormat(customer.created_at, $siteFormat('date', 'DD MMM YYYY')) }}</span>
                                 </li>
                                 <li>
                                     <span class="fs_customer_detail_label">{{ $t('Last activity') }}</span>

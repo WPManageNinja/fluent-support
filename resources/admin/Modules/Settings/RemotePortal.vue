@@ -433,7 +433,7 @@ export default {
             if (!date) {
                 return this.$t('Never');
             }
-            return this.$dayjs(date).format('MMM D, YYYY h:mm A');
+            return this.$dayjs(date).format(this.$siteFormat('datetime', 'MMM D, YYYY h:mm A'));
         }
     },
     mounted() {

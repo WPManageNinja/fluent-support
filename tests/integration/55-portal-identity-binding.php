@@ -11,6 +11,7 @@
 use FluentSupport\App\Models\Customer;
 use FluentSupport\App\Models\Ticket;
 use FluentSupport\App\Modules\PermissionManager;
+use FluentSupport\App\Services\EmailClaimService;
 
 return function () {
 
@@ -94,6 +95,9 @@ return function () {
                 'an email change WordPress never confirmed must not move the address support writes to');
 
             wp_update_user(['ID' => $ownerUserId, 'user_email' => $owner->email]);
+            // Both changes were self-service, so the email is now marked unverified
+            // and the portal closed (134 covers that). Later cases need it open.
+            delete_user_meta($ownerUserId, EmailClaimService::UNVERIFIED_META_KEY);
             $becomeUser($adminId);
         });
 
@@ -206,7 +210,7 @@ return function () {
             wp_update_user(['ID' => $ownerUserId, 'user_email' => $owner->email]);
         });
 
-        FsTest::case('an_actor_who_may_edit_the_account_moves_the_customers_address', function () use (
+        FsTest::case('an_actor_who_may_edit_the_account_moves_the_address_only_with_sensitive_data_permission', function () use (
             $becomeUser, $adminId, $owner, $ownerUserId, $marker, &$managerUserId
         ) {
             // A role with edit_users and nothing else, like WooCommerce's shop_manager.
@@ -238,10 +242,24 @@ return function () {
             $movedEmail = $marker . '-bind-bymanager@example.invalid';
             wp_update_user(['ID' => $ownerUserId, 'user_email' => $movedEmail]);
 
-            $stored = Customer::find($owner->id);
+            FsTest::assertSame($owner->email, (string) Customer::find($owner->id)->email,
+                'edit_user without fst_sensitive_data must not move the support address');
+            FsTest::assert(EmailClaimService::isUnverified($ownerUserId),
+                'edit_user without fst_sensitive_data must leave the new account email unproven');
 
-            FsTest::assertSame($movedEmail, (string) $stored->email,
-                'an actor who may edit the WordPress account may move the support address');
+            $becomeUser($adminId);
+            wp_update_user(['ID' => $ownerUserId, 'user_email' => $owner->email]);
+
+            // The same role plus Fluent Support's sensitive-data permission is trusted.
+            PermissionManager::attachPermissions($managerUserId, ['fst_sensitive_data']);
+            $becomeUser($managerUserId);
+
+            wp_update_user(['ID' => $ownerUserId, 'user_email' => $movedEmail]);
+
+            FsTest::assertSame($movedEmail, (string) Customer::find($owner->id)->email,
+                'edit_user with fst_sensitive_data may move the support address');
+            FsTest::assert(!EmailClaimService::isUnverified($ownerUserId),
+                'edit_user with fst_sensitive_data must leave the new account email trusted');
 
             $becomeUser($adminId);
             wp_update_user(['ID' => $ownerUserId, 'user_email' => $owner->email]);
@@ -268,22 +286,32 @@ return function () {
             wp_update_user(['ID' => $ownerUserId, 'user_email' => $owner->email]);
         });
 
-        FsTest::case('registering_an_account_adopts_an_unlinked_customer_row', function () use (
-            $makeWpUser, $adopteeEmail, &$adopteeUserId
+        FsTest::case('registering_without_inbox_proof_does_not_adopt_an_unlinked_customer_row', function () use (
+            $makeWpUser, $adopteeEmail, &$adopteeUserId, $becomeUser
         ) {
             $adoptee = FsFactory::customer([
                 'email'   => $adopteeEmail,
                 'user_id' => null,
             ]);
 
-            // Registration may adopt by address: WordPress rejects taken addresses
-            // and mails the credentials to that inbox.
-            $adopteeUserId = $makeWpUser('bind-adoptee', $adopteeEmail);
+            // WooCommerce and others log the registrant in with no inbox check, so a
+            // registration alone proves nothing (tests/integration/134 covers the proofs).
+            $webRegistration = function ($proven, $user, $source) {
+                return $source === 'cli' ? false : $proven;
+            };
+            add_filter('fluent_support/registration_email_verified', $webRegistration, 10, 3);
+            $becomeUser(0);
+
+            try {
+                $adopteeUserId = $makeWpUser('bind-adoptee', $adopteeEmail);
+            } finally {
+                remove_filter('fluent_support/registration_email_verified', $webRegistration, 10);
+            }
 
             $stored = Customer::find($adoptee->id);
 
-            FsTest::assertSame($adopteeUserId, (int) $stored->user_id,
-                'a new account must adopt the unlinked customer row carrying its address');
+            FsTest::assert(empty($stored->user_id),
+                'a new account must not adopt the unlinked customer row on its address without inbox proof');
         });
     } finally {
         $becomeUser($adminId);

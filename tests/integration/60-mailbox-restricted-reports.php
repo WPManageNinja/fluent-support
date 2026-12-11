@@ -6,9 +6,13 @@
  * replies in any aggregate. One fixture agent works one ticket (plus a reply)
  * in an allowed and one in a restricted mailbox; assertions only use its rows.
  *
- * Restriction resolves from the current user, so the viewer is a real WP user
- * linked to a fixture agent. The user and meta row aren't factory-tracked and
- * are removed in this file's finally.
+ * The activity logs also follow ticket visibility: an own-only agent and a
+ * reporting-only user, neither with a mailbox restriction, see only the rows
+ * of the tickets they can see.
+ *
+ * Restriction and visibility resolve from the current user, so the viewer and
+ * the two log viewers are real WP users linked to fixture agents. The users and
+ * the meta row aren't factory-tracked and are removed in this file's finally.
  *
  * Pro cases skip by name when fluent-support-pro is not active.
  */
@@ -54,6 +58,30 @@ return function () {
         PermissionManager::currentUserPermissions(false);
     };
 
+    // The log viewers: one sees only the tickets assigned to them, the other has
+    // only Reporting permissions. Neither has a mailbox restriction.
+    $ownOnly = FsFactory::agent();
+    $reportsOnly = FsFactory::agent();
+
+    $newUser = function ($slug) {
+        $login = FsTest::uniq('fs-' . $slug);
+        $userId = wp_insert_user([
+            'user_login' => $login,
+            'user_pass'  => wp_generate_password(24, true, true),
+            'user_email' => $login . '@example.test',
+            'role'       => 'subscriber',
+        ]);
+
+        if (is_wp_error($userId)) {
+            throw new RuntimeException('Could not create ' . $slug . ' user: ' . $userId->get_error_message());
+        }
+
+        return $userId;
+    };
+
+    $ownOnlyUserId = $newUser('own-only-viewer');
+    $reportsOnlyUserId = $newUser('reports-only-viewer');
+
     $asNobody = function () {
         wp_set_current_user(0);
         PermissionManager::currentUserPermissions(false);
@@ -71,6 +99,14 @@ return function () {
             'businessBoxRestrictions' => true,
             'restrictedBusinessBoxes' => [(int) $restrictedBox->id],
         ]);
+
+        $ownOnly->user_id = $ownOnlyUserId;
+        $ownOnly->save();
+        PermissionManager::attachPermissions($ownOnlyUserId, ['fst_view_tickets', 'fst_manage_own_tickets']);
+
+        $reportsOnly->user_id = $reportsOnlyUserId;
+        $reportsOnly->save();
+        PermissionManager::attachPermissions($reportsOnlyUserId, ['fst_view_all_reports', 'fst_view_activity_logs']);
 
         $allowedTicket = FsFactory::ticket([
             'customer_id' => $customer->id,
@@ -299,6 +335,121 @@ return function () {
 
         // ---- core (pro on): Reports::agentSummary() feedback counts --------
 
+        FsTest::case('restricted viewer: activity logs leave out the restricted mailbox', function () use ($asViewer, $asAdmin, $viewerUserId, $worker, $customer, $allowedTicket, $restrictedTicket) {
+            $row = fn($type, $id, $text) => \FluentSupport\App\Models\Activity::create([
+                'person_id' => $worker->id, 'person_type' => 'agent', 'event_type' => 'fs_test_activity',
+                'object_type' => $type, 'object_id' => $id, 'description' => $text,
+            ])->id;
+            // A deleted ticket's rows keep its id and title, but no mailbox.
+            $deletedTicketId = (int) \FluentSupport\App\Models\Ticket::max('id') + 1000;
+            $ids = [
+                'allowed'    => $row('ticket', $allowedTicket->id, 'allowed ticket'),
+                'deleted'    => $row('ticket', $deletedTicketId, 'deleted Restricted-report ticket(#' . $deletedTicketId . ')'),
+                'restricted' => $row('ticket', $restrictedTicket->id, 'restricted ticket'),
+                // A workflow run names its ticket in the line.
+                'workflow'   => $row('workflow', 1, '<a data-ticket-id="' . $restrictedTicket->id . '">Ticket: Restricted-report restricted</a>'),
+                'customer'   => $row('customer', $customer->id, 'customer row'),
+            ];
+            $aiIds = [];
+            if (\FluentSupport\App\Models\AIActivityLogs::tableExists()) {
+                foreach (['allowed' => $allowedTicket->id, 'restricted' => $restrictedTicket->id, 'deleted' => $deletedTicketId, 'no_ticket' => null] as $key => $ticketId) {
+                    $aiIds[$key] = \FluentSupport\App\Models\AIActivityLogs::insertGetId(['agent_id' => $worker->id, 'ticket_id' => $ticketId, 'model_name' => 'test', 'tokens' => 1, 'prompt' => 'p', 'created_at' => current_time('mysql'), 'updated_at' => current_time('mysql')]);
+                }
+            }
+
+            try {
+                // View-only visibility is "all tickets", so only the mailbox restriction limits this viewer.
+                PermissionManager::attachPermissions($viewerUserId, ['fst_view_tickets']);
+                $asViewer();
+                try {
+                    $seen = array_map('intval', array_column((new \FluentSupport\App\Models\Activity())->getActivities(['filters' => ['agent_id' => $worker->id]])['activities']->items(), 'id'));
+                    $aiSeen = array_map('intval', array_column(json_decode(wp_json_encode(\FluentSupport\App\Services\Helper::getAIActivities(['filters' => ['agent_id' => $worker->id], 'per_page' => 50])['data']), true), 'id'));
+                } finally {
+                    $asAdmin();
+                }
+                $adminSeen = array_map('intval', array_column((new \FluentSupport\App\Models\Activity())->getActivities(['filters' => ['agent_id' => $worker->id]])['activities']->items(), 'id'));
+
+                FsTest::assert(in_array($ids['allowed'], $seen, true), 'allowed ticket row shown');
+                FsTest::assert(in_array($ids['customer'], $seen, true), 'customer row shown');
+                FsTest::assert(!in_array($ids['restricted'], $seen, true), 'restricted ticket row hidden');
+                FsTest::assert(!in_array($ids['workflow'], $seen, true), 'workflow run row hidden');
+                FsTest::assert(!in_array($ids['deleted'], $seen, true), 'deleted ticket row hidden');
+                FsTest::assert(!array_diff($ids, $adminSeen), 'an administrator sees every row');
+                if ($aiIds) {
+                    FsTest::assert(in_array($aiIds['allowed'], $aiSeen, true), 'allowed AI row shown');
+                    FsTest::assert(!in_array($aiIds['restricted'], $aiSeen, true), 'restricted AI row hidden');
+                    FsTest::assert(!in_array($aiIds['deleted'], $aiSeen, true), 'deleted ticket AI row hidden');
+                    FsTest::assert(in_array($aiIds['no_ticket'], $aiSeen, true), 'AI row without a ticket shown');
+                }
+            } finally {
+                PermissionManager::detachPermissions($viewerUserId);
+                \FluentSupport\App\Models\Activity::whereIn('id', array_values($ids))->delete();
+                if ($aiIds) {
+                    \FluentSupport\App\Models\AIActivityLogs::whereIn('id', array_values($aiIds))->delete();
+                }
+            }
+        });
+
+        // No mailbox restriction here, so visibility alone must narrow the logs.
+        FsTest::case('log viewers: activity logs show only the rows of tickets the user can see', function () use ($asAdmin, $ownOnly, $ownOnlyUserId, $reportsOnly, $reportsOnlyUserId, $worker, $customer, $allowedBox, $allowedTicket) {
+            $ownTicket = FsFactory::ticket(['customer_id' => $customer->id, 'mailbox_id' => $allowedBox->id, 'agent_id' => $ownOnly->id, 'title' => 'Own-only log own']);
+            $unassignedTicket = FsFactory::ticket(['customer_id' => $customer->id, 'mailbox_id' => $allowedBox->id, 'title' => 'Own-only log unassigned']);
+            // Still assigned to the reporting-only user, who has no ticket permission to open it.
+            $reportsOnlyTicket = FsFactory::ticket(['customer_id' => $customer->id, 'mailbox_id' => $allowedBox->id, 'agent_id' => $reportsOnly->id, 'title' => 'Reporting-only log assigned']);
+
+            $row = fn($type, $id) => \FluentSupport\App\Models\Activity::create([
+                'person_id' => $worker->id, 'person_type' => 'agent', 'event_type' => 'fs_test_activity',
+                'object_type' => $type, 'object_id' => $id, 'description' => $type . ' row',
+            ])->id;
+            // $allowedTicket is assigned to $worker, so neither log viewer can see it.
+            $ids = [
+                'own'          => $row('ticket', $ownTicket->id),
+                'other'        => $row('ticket', $allowedTicket->id),
+                'unassigned'   => $row('ticket', $unassignedTicket->id),
+                'reports_only' => $row('ticket', $reportsOnlyTicket->id),
+                'workflow'     => $row('workflow', 1),
+                'customer'     => $row('customer', $customer->id),
+            ];
+            $aiIds = [];
+            if (\FluentSupport\App\Models\AIActivityLogs::tableExists()) {
+                foreach (['own' => $ownTicket->id, 'other' => $allowedTicket->id, 'unassigned' => $unassignedTicket->id, 'reports_only' => $reportsOnlyTicket->id, 'no_ticket' => null] as $key => $ticketId) {
+                    $aiIds[$key] = \FluentSupport\App\Models\AIActivityLogs::insertGetId(['agent_id' => $worker->id, 'ticket_id' => $ticketId, 'model_name' => 'test', 'tokens' => 1, 'prompt' => 'p', 'created_at' => current_time('mysql'), 'updated_at' => current_time('mysql')]);
+                }
+            }
+
+            // The keys of the rows each log shows the user.
+            $shownTo = function ($userId) use ($asAdmin, $worker, $ids, $aiIds) {
+                wp_set_current_user($userId);
+                PermissionManager::currentUserPermissions(false);
+                try {
+                    $seen = array_column((new \FluentSupport\App\Models\Activity())->getActivities(['filters' => ['agent_id' => $worker->id]])['activities']->items(), 'id');
+                    $aiSeen = array_column(json_decode(wp_json_encode(\FluentSupport\App\Services\Helper::getAIActivities(['filters' => ['agent_id' => $worker->id], 'per_page' => 50])['data']), true), 'id');
+                } finally {
+                    $asAdmin();
+                }
+
+                return [array_keys(array_intersect($ids, $seen)), array_keys(array_intersect($aiIds, $aiSeen))];
+            };
+
+            try {
+                FsTest::assertSame(
+                    [['own', 'customer'], $aiIds ? ['own', 'no_ticket'] : []],
+                    $shownTo($ownOnlyUserId),
+                    'own-only: the own ticket, the customer row and the AI row with no ticket'
+                );
+                FsTest::assertSame(
+                    [['customer'], $aiIds ? ['no_ticket'] : []],
+                    $shownTo($reportsOnlyUserId),
+                    'reporting only: no ticket rows, not even for a ticket assigned to them'
+                );
+            } finally {
+                \FluentSupport\App\Models\Activity::whereIn('id', array_values($ids))->delete();
+                if ($aiIds) {
+                    \FluentSupport\App\Models\AIActivityLogs::whereIn('id', array_values($aiIds))->delete();
+                }
+            }
+        });
+
         // Last on purpose: it adds a ticket to $restrictedBox.
         FsTest::case('restricted viewer: agentSummary counts every like, none from a restricted mailbox', function () use ($asViewer, $asAdmin, $customer, $allowedBox, $restrictedBox, $worker) {
             if (!defined('FLUENTSUPPORTPRO_PLUGIN_VERSION')) {
@@ -382,6 +533,11 @@ return function () {
         }
         if (get_user_by('ID', $viewerUserId)) {
             wp_delete_user($viewerUserId);
+        }
+        foreach ([$ownOnlyUserId, $reportsOnlyUserId] as $logViewerId) {
+            if (get_user_by('ID', $logViewerId)) {
+                wp_delete_user($logViewerId);
+            }
         }
     }
 };

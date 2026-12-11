@@ -133,7 +133,7 @@
                             width="140"
                         >
                             <template #default="scope">
-                                <span v-if="hasRun(scope.row)" :title="scope.row.last_ran_at">{{ $timeDiff(scope.row.last_ran_at) }}</span>
+                                <span v-if="hasRun(scope.row)" :title="dateTimeFormat(scope.row.last_ran_at, $siteFormat('datetime', 'YYYY-MM-DD HH:mm:ss'))">{{ $timeDiff(scope.row.last_ran_at) }}</span>
                                 <span v-else class="fs_text_muted">{{ $t('Never') }}</span>
                             </template>
                         </el-table-column>

@@ -1,4 +1,5 @@
 import dayjs from 'dayjs';
+import { siteFormat } from '@/common/wpDateFormat';
 
 /**
  * @param {Array} dateRange - [start, end]
@@ -15,6 +16,10 @@ export const formatDateRangeForDisplay = (dateRange) => {
     const end = dayjs(dateRange[1]);
     if (!start.isValid() || !end.isValid()) {
         return '';
+    }
+    const medium = siteFormat('medium', '');
+    if (medium) {
+        return `${start.format(medium)} - ${end.format(medium)}`;
     }
     if (start.format('MMM') === end.format('MMM') && start.format('YYYY') === end.format('YYYY')) {
         return `${start.format('MMM DD')} - ${end.format('DD YYYY')}`;

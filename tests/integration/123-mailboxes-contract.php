@@ -8,6 +8,7 @@
  *   shows as success).
  * - Moving tickets takes them from the mailbox in the URL only, and refuses a
  *   move that puts a ticket in a mailbox its agent is restricted from.
+ * - An agent restricted from a mailbox cannot list, read, change, move from or delete it.
  * - Deleting a mailbox moves its tickets and the default flag to the fallback
  *   and deletes its email templates.
  */
@@ -107,6 +108,26 @@ return function () {
             FsTest::assertSame(422, $rest('PUT', 'mailboxes/' . $to->id . '/move_tickets', ['new_box_id' => $to->id, 'move_type' => 'All'])['status'], 'same mailbox refused');
         });
 
+        FsTest::case('mailboxes: a ticket from a restricted mailbox cannot ride along through an allowed one', function () use ($rest, $restrictedAgent, $adminId) {
+            $restricted = FsFactory::mailbox();
+            $open = FsFactory::mailbox();
+            $spare = FsFactory::mailbox();
+            $hidden = FsFactory::ticket(['mailbox_id' => $restricted->id]);
+            $visible = FsFactory::ticket(['mailbox_id' => $open->id]);
+            list(, $userId) = $restrictedAgent([$restricted->id]);
+            PermissionManager::attachPermissions($userId, ['fst_manage_settings', 'fst_manage_other_tickets']);
+            wp_set_current_user($userId);
+            PermissionManager::currentUserPermissions(false);
+            try {
+                $result = $rest('PUT', 'mailboxes/' . $open->id . '/move_tickets', ['new_box_id' => $spare->id, 'move_type' => 'Custom', 'ticket_ids' => [$visible->id, $hidden->id]]);
+                FsTest::assertSame(200, $result['status'], 'the allowed ticket moves');
+                FsTest::assertSame([(int) $restricted->id, (int) $spare->id], [(int) Ticket::find($hidden->id)->mailbox_id, (int) Ticket::find($visible->id)->mailbox_id], 'only the source mailbox\'s ticket');
+            } finally {
+                wp_set_current_user($adminId);
+                PermissionManager::currentUserPermissions(false);
+            }
+        });
+
         FsTest::case('mailboxes: moving all tickets refuses a ticket whose agent may not work in the new mailbox', function () use ($rest, $restrictedAgent) {
             $from = FsFactory::mailbox();
             $to = FsFactory::mailbox();
@@ -145,6 +166,110 @@ return function () {
             FsTest::assertSame('yes', MailBox::find($fallback->id)->is_default, 'default moved');
             FsTest::assertSame(0, $metaCount($box->id), 'templates deleted');
             FsTest::assertSame(['fluent_support/before_delete_email_box', 'fluent_support/mailbox_deleted'], $fired, 'hooks');
+        });
+
+        FsTest::case('mailboxes: a restricted agent cannot move tickets out of, or delete into or out of, their restricted mailbox', function () use ($rest, $restrictedAgent, $adminId) {
+            $restricted = FsFactory::mailbox();
+            $open = FsFactory::mailbox();
+            $spare = FsFactory::mailbox();
+            $hidden = FsFactory::ticket(['mailbox_id' => $restricted->id]);
+            $visible = FsFactory::ticket(['mailbox_id' => $open->id]);
+            list(, $userId) = $restrictedAgent([$restricted->id]);
+            PermissionManager::attachPermissions($userId, ['fst_manage_settings', 'fst_manage_other_tickets']);
+            wp_set_current_user($userId);
+            PermissionManager::currentUserPermissions(false);
+            try {
+                $out = $rest('PUT', 'mailboxes/' . $restricted->id . '/move_tickets', ['new_box_id' => $open->id, 'move_type' => 'All']);
+                $delete = $rest('DELETE', 'mailboxes/' . $restricted->id, ['fallback_id' => $open->id]);
+                $into = $rest('DELETE', 'mailboxes/' . $open->id, ['fallback_id' => $restricted->id]);
+                FsTest::assertSame([422, 422, 422], [$out['status'], $delete['status'], $into['status']], 'move out, delete, delete into');
+                FsTest::assertSame(403, $rest('GET', 'tickets/' . $hidden->id)['status'], 'the ticket stays out of reach');
+                FsTest::assert(MailBox::find($restricted->id) !== null && MailBox::find($open->id) !== null, 'nothing deleted');
+                FsTest::assertSame([(int) $restricted->id, (int) $open->id], [(int) Ticket::find($hidden->id)->mailbox_id, (int) Ticket::find($visible->id)->mailbox_id], 'nothing moved');
+
+                $allowed = $rest('PUT', 'mailboxes/' . $open->id . '/move_tickets', ['new_box_id' => $spare->id, 'move_type' => 'All']);
+                FsTest::assertSame(200, $allowed['status'], 'between allowed mailboxes still works');
+                FsTest::assertSame(200, $rest('DELETE', 'mailboxes/' . $open->id, ['fallback_id' => $spare->id])['status'], 'deleting an allowed mailbox still works');
+            } finally {
+                wp_set_current_user($adminId);
+                PermissionManager::currentUserPermissions(false);
+            }
+        });
+
+        FsTest::case('mailboxes: a restricted agent cannot move picked tickets out of, or any tickets into, their restricted mailbox', function () use ($rest, $restrictedAgent, $adminId) {
+            $restricted = FsFactory::mailbox();
+            $open = FsFactory::mailbox();
+            $hidden = FsFactory::ticket(['mailbox_id' => $restricted->id]);
+            $visible = FsFactory::ticket(['mailbox_id' => $open->id]);
+            list(, $userId) = $restrictedAgent([$restricted->id]);
+            PermissionManager::attachPermissions($userId, ['fst_manage_settings', 'fst_manage_other_tickets']);
+            wp_set_current_user($userId);
+            PermissionManager::currentUserPermissions(false);
+            try {
+                $picked = $rest('PUT', 'mailboxes/' . $restricted->id . '/move_tickets', ['new_box_id' => $open->id, 'move_type' => 'Custom', 'ticket_ids' => [$hidden->id]]);
+                $into = $rest('PUT', 'mailboxes/' . $open->id . '/move_tickets', ['new_box_id' => $restricted->id, 'move_type' => 'Custom', 'ticket_ids' => [$visible->id]]);
+                FsTest::assertSame([422, 422], [$picked['status'], $into['status']], 'picked out, into');
+                FsTest::assertSame([(int) $restricted->id, (int) $open->id], [(int) Ticket::find($hidden->id)->mailbox_id, (int) Ticket::find($visible->id)->mailbox_id], 'nothing moved');
+            } finally {
+                wp_set_current_user($adminId);
+                PermissionManager::currentUserPermissions(false);
+            }
+        });
+
+        // Same rule as ticket access, which also applies an administrator's own restriction.
+        FsTest::case('mailboxes: an administrator restricted from a mailbox cannot move its tickets out or delete it', function () use ($rest, $restrictedAgent, $adminId) {
+            $restricted = FsFactory::mailbox();
+            $open = FsFactory::mailbox();
+            $hidden = FsFactory::ticket(['mailbox_id' => $restricted->id]);
+            list(, $userId) = $restrictedAgent([$restricted->id]);
+            (new \WP_User($userId))->set_role('administrator');
+            wp_set_current_user($userId);
+            PermissionManager::currentUserPermissions(false);
+            try {
+                FsTest::assert(current_user_can('manage_options'), 'the user is an administrator');
+                FsTest::assertSame(403, $rest('GET', 'tickets/' . $hidden->id)['status'], 'ticket access already applies the restriction');
+                $out = $rest('PUT', 'mailboxes/' . $restricted->id . '/move_tickets', ['new_box_id' => $open->id, 'move_type' => 'All']);
+                $delete = $rest('DELETE', 'mailboxes/' . $restricted->id, ['fallback_id' => $open->id]);
+                FsTest::assertSame([422, 422], [$out['status'], $delete['status']], 'move out, delete');
+                FsTest::assertSame((int) $restricted->id, (int) Ticket::find($hidden->id)->mailbox_id, 'nothing moved');
+                FsTest::assert(MailBox::find($restricted->id) !== null, 'nothing deleted');
+            } finally {
+                wp_set_current_user($adminId);
+                PermissionManager::currentUserPermissions(false);
+            }
+        });
+
+        FsTest::case('mailboxes: a restricted agent cannot list, read or change their restricted mailbox', function () use ($rest, $restrictedAgent, $adminId) {
+            $restricted = FsFactory::mailbox();
+            $open = FsFactory::mailbox();
+            $email = 'ticket_created_email_to_admin';
+            list(, $userId) = $restrictedAgent([$restricted->id]);
+            PermissionManager::attachPermissions($userId, ['fst_manage_settings']);
+            wp_set_current_user($userId);
+            PermissionManager::currentUserPermissions(false);
+            try {
+                $business = ['name' => $restricted->name, 'email' => $restricted->email, 'box_type' => 'web', 'settings' => ['admin_email_address' => 'agent@example.invalid']];
+                $template = ['email_type' => $email, 'email_settings' => ['key' => $email, 'email_subject' => 'x', 'email_body' => '<p>x</p>', 'status' => 'yes']];
+                $statuses = [
+                    $rest('GET', 'mailboxes/' . $restricted->id)['status'],
+                    $rest('PUT', 'mailboxes/' . $restricted->id, ['business' => $business])['status'],
+                    $rest('PUT', 'mailboxes/' . $restricted->id . '/set_default')['status'],
+                    $rest('GET', 'mailboxes/' . $restricted->id . '/email_configs')['status'],
+                    $rest('GET', 'mailboxes/' . $restricted->id . '/email_settings', ['email_type' => $email])['status'],
+                    $rest('PUT', 'mailboxes/' . $restricted->id . '/email_settings', $template)['status'],
+                ];
+                FsTest::assertSame([422, 422, 422, 422, 422, 422], $statuses, 'read, update, default, templates, template, save template');
+                $box = MailBox::find($restricted->id);
+                FsTest::assert(($box->settings['admin_email_address'] ?? '') !== 'agent@example.invalid' && $box->is_default !== 'yes' && !$box->getMeta('_email_' . $email), 'nothing changed');
+
+                FsTest::assertSame(200, $rest('GET', 'mailboxes/' . $open->id)['status'], 'an allowed mailbox still reads');
+
+                $listed = array_map('intval', array_column($rest('GET', 'mailboxes')['data']['mailboxes'], 'id'));
+                FsTest::assert(!in_array((int) $restricted->id, $listed, true) && in_array((int) $open->id, $listed, true), 'the list leaves the restricted mailbox out');
+            } finally {
+                wp_set_current_user($adminId);
+                PermissionManager::currentUserPermissions(false);
+            }
         });
 
         FsTest::case('mailboxes: agents without fst_manage_settings are refused', function () use ($rest, $restrictedAgent, $adminId) {

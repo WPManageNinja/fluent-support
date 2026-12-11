@@ -20,7 +20,7 @@ export default {
     emits: ["back"],
     computed: {
         formattedDate() {
-            return dayjs(this.snapshot.date).format("MMM D, YYYY");
+            return dayjs(this.snapshot.date).format(this.$siteFormat("date", "MMM D, YYYY"));
         }
     }
 };

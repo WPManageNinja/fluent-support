@@ -645,6 +645,11 @@ return [
 
     // ---- my-reports ----
     [
+        'label'  => 'my-reports: stats (date range)',
+        'route'  => '/my-reports/stats',
+        'params' => ['date_range' => $dateRange],
+    ],
+    [
         'label' => 'my-reports: tickets resolve growth',
         'route' => '/my-reports/tickets-resolve-growth',
     ],

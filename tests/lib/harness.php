@@ -359,7 +359,10 @@ class FsTest
             delete_transient($key);
         }
 
-        return count($rows);
+        // Rate-limit counters kept in the options table when there is no object cache.
+        $counters = $wpdb->query("DELETE FROM {$wpdb->options} WHERE option_name LIKE 'fs\\_rl\\_%'");
+
+        return count($rows) + (int) $counters;
     }
 
     // -----------------------------------------------------------------

@@ -64,6 +64,14 @@ export default {
             this.reply();
         },
 
+        // Text, a pasted image or an attached file.
+        hasUnsentReply() {
+            if (this.attachments.length || /<img\b/i.test(this.response_body)) {
+                return true;
+            }
+            return this.response_body.replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ').trim() !== '';
+        },
+
         reply() {
             if (this.creating) {
                 return;
@@ -84,13 +92,8 @@ export default {
                     this.$emit('created', response.response, response.ticket);
                 })
                 .catch((errors) => {
-                    if (errors.responseJSON && errors.responseJSON.message) {
-                        errors.responseJSON.permission_error = [errors.responseJSON.message];
-                    }
-
-                    this.errors.record(errors);
-
-                    console.log(errors.responseJSON);
+                    // Field errors have no message; a refused reply (a deleted ticket) has only one.
+                    this.errors.record(errors?.message ? { ...errors, permission_error: [errors.message] } : errors);
                 })
                 .finally(() => {
                     this.creating = false;

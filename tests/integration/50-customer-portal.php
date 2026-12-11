@@ -153,7 +153,7 @@ return function () {
             $result = FsTest::rest('GET', '/customer-portal/tickets/' . $unknownSerial);
 
             FsTest::assert(!$result['is_exception'], 'no plugin exception: ' . $result['message']);
-            FsTest::assert(strpos($result['message'], 'do not have permission to this support ticket') !== false,
+            FsTest::assert(strpos($result['message'], 'no longer exists or you do not have access to it') !== false,
                 'the same refusal as a ticket the customer cannot see, got: ' . $result['message']);
         });
 

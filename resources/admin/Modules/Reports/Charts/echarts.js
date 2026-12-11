@@ -34,11 +34,20 @@ export function withOpacity(color, opacity) {
     return `rgba(${(value >> 16) & 255}, ${(value >> 8) & 255}, ${value & 255}, ${opacity})`;
 }
 
+// Keeps a chart tooltip inside the chart and wraps long names.
+export function tooltipLayout() {
+    return {
+        confine: true,
+        extraCssText: 'box-sizing: border-box; max-width: min(320px, calc(100vw - 48px)); white-space: normal; overflow-wrap: anywhere;'
+    };
+}
+
 export function tooltipStyle() {
     return {
         backgroundColor: cssVar('--fs-bg-primary', '#FFFFFF'),
         borderColor: cssVar('--fs-stroke-soft', '#E1E4EA'),
         borderWidth: 1,
+        ...tooltipLayout(),
         textStyle: {color: cssVar('--fs-text-primary', '#0E121B')}
     };
 }

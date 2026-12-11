@@ -39,7 +39,7 @@
                                     params: { box_id: box.id },
                                 })"
                             >
-                                <DynamicIcon name="Gear"/>
+                                <DynamicIcon name="SlidersLine"/>
                             </el-button>
                             <el-dropdown
                                 @command="handleBoxCommand"

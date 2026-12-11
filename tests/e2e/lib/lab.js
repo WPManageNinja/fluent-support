@@ -67,10 +67,15 @@ export function removeMailGuard() {
     php(`@unlink(WPMU_PLUGIN_DIR . '/fs-e2e-mail-guard.php'); delete_option('fs_e2e_mail'); echo '[]';`);
 }
 
-// Auth and logged-in cookies for the lab administrator (user 1), valid one hour.
-export function adminCookies() {
-    const data = php(`$e = time() + 3600; echo wp_json_encode(['domain' => parse_url(home_url(), PHP_URL_HOST), 'cookies' => [[AUTH_COOKIE, wp_generate_auth_cookie(1, $e, 'auth')], [LOGGED_IN_COOKIE, wp_generate_auth_cookie(1, $e, 'logged_in')]]]);`);
+// Auth and logged-in cookies for a lab user, valid one hour.
+export function userCookies(userId) {
+    const data = php(`$e = time() + 3600; $u = ${Number(userId)}; echo wp_json_encode(['domain' => parse_url(home_url(), PHP_URL_HOST), 'cookies' => [[AUTH_COOKIE, wp_generate_auth_cookie($u, $e, 'auth')], [LOGGED_IN_COOKIE, wp_generate_auth_cookie($u, $e, 'logged_in')]]]);`);
     return data.cookies.map(([name, value]) => ({ name, value, domain: data.domain, path: '/', httpOnly: true, secure: false }));
+}
+
+// The lab administrator (user 1).
+export function adminCookies() {
+    return userCookies(1);
 }
 
 // Deletes the previous fixtures and seeds a fresh set; app.js fixtures() reads it.

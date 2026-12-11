@@ -48,7 +48,7 @@
                                 :date_range="date_range"
                                 v-bind="activeComponentProps"
                                 @date-change="handleDateChange"
-                                @navigate-tab="setActiveTab"
+                                v-on="activeComponentListeners"
                             />
                         </keep-alive>
                     </div>
@@ -87,7 +87,7 @@ const reportTabs = [
         label: $t('Personal Reports'),
         icon: 'personal_reports',
         component: 'PersonalReports',
-        url: 'reports/stats',
+        url: 'my-reports/stats',
         sensitive: false,
         free: true
     },
@@ -222,6 +222,9 @@ export default {
             }
 
             return { title: this.activeReportTabTitle };
+        },
+        activeComponentListeners() {
+            return this.activeComponent === 'TicketOverview' ? { 'navigate-tab': this.setActiveTab } : {};
         }
     },
 

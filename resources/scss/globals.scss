@@ -752,6 +752,13 @@
     }
 }
 
+// Every dark tooltip wraps its text and stays inside a phone screen.
+// :where() keeps the specificity at zero, so a popper class can set its own width.
+:where(.el-popper.is-dark) {
+    box-sizing: border-box;
+    max-width: min(320px, calc(100vw - 24px));
+}
+
 // Shared v-tip tooltip (resources/admin/Bits/tooltip.js). Colors, padding and arrow come from
 // Element Plus's .el-popper.is-dark; this only places it. z-index sits above dialogs and the admin bar.
 .el-popper.fs_tip {
@@ -760,7 +767,7 @@
     top: 0;
     left: 0;
     z-index: 100000;
-    max-width: 320px;
+    width: max-content;
     pointer-events: none;
 }
 

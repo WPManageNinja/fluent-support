@@ -54,6 +54,7 @@
             :value="stat.value"
             :icon="stat.icon"
             :icon-bg="stat.iconBg"
+            :to="stat.to"
         />
     </div>
     <div class="fs_personal_report">
@@ -135,7 +136,6 @@ export default {
                 "resolve-chart": this.$t("Resolve Stats"),
                 "response-chart": this.$t("Response Stats"),
             },
-            me: this.appVars.me,
             today_reports: {},
             shortcuts: shortcuts,
         };
@@ -167,6 +167,9 @@ export default {
                 open_tickets: this.$t('Your tickets created in the date range that are still open.'),
             };
 
+            // My tickets with that status, of any date: the list has no date filter
+            const listStatus = { new_tickets: 'new', closed_tickets: 'closed', open_tickets: 'open' };
+
             // Merge overall_reports
             Object.keys(this.overall_reports || {}).forEach((key) => {
                 const stat = this.overall_reports[key];
@@ -177,6 +180,9 @@ export default {
                     icon: iconMap[statKey] || iconMap[statKey.replace('_', '')] || iconMap[statKey.split('_')[0]] || defaultIcon,
                     iconBg: '',
                     tooltip: tooltips[key] || '',
+                    to: listStatus[key]
+                        ? { name: 'tickets', query: { filter_type: 'simple', status_type: listStatus[key], agent_id: this.appVars.me.id } }
+                        : null,
                 });
             });
 
@@ -203,10 +209,7 @@ export default {
         },
         async fetchReports() {
             this.loading = true;
-            const agent_id = this.me.id;
-            const params = {
-                agent_id: agent_id
-            };
+            const params = {};
 
             if (this.localDateRange && Array.isArray(this.localDateRange) && this.localDateRange.length === 2) {
                 if (this.localDateRange[0] && this.localDateRange[1]) {

@@ -305,7 +305,7 @@ export default {
         },
         // created_at is site time ("Y-m-d H:i:s"); new Date() can't parse that in Safari.
         formatActivityTime(createdAt) {
-            return this.dateTimeFormat(createdAt, 'MMM D, YYYY, h:mm A') || '';
+            return this.dateTimeFormat(createdAt, this.$siteFormat('datetime', 'MMM D, YYYY, h:mm A')) || '';
         },
     },
     mounted() {

@@ -155,7 +155,7 @@ return function () {
             }
 
             // Checked as a reply: the same answer as an unknown ticket number.
-            FsTest::assert(strpos($result, 'do not have permission to this support ticket') !== false, 'refused by the customer access check, got: ' . $result);
+            FsTest::assert(strpos($result, 'no longer exists or you do not have access to it') !== false, 'refused by the customer access check, got: ' . $result);
         });
 
         FsTest::case('portal on_behalf upload: the quota counts the customer\'s own pending files', function () use ($switchTo, $agentUserId, $adminId, $upload, $seedPending, $owner, $maxFileUpload) {

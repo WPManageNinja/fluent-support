@@ -466,7 +466,7 @@ export default {
                 return this.formattedDateRange ? `${label} (${this.formattedDateRange})` : label;
             }
             const label = singleAgent ? this.$t("Hourly Activity") : this.$t("Hourly Team Activity");
-            const dayLabel = this.localDateRange && this.localDateRange[0] ? dayjs(this.localDateRange[0]).format("MMM D, YYYY") : "";
+            const dayLabel = this.localDateRange && this.localDateRange[0] ? dayjs(this.localDateRange[0]).format(this.$siteFormat("date", "MMM D, YYYY")) : "";
             return dayLabel ? `${label} (${dayLabel})` : label;
         },
         totalResponses() {
@@ -878,8 +878,8 @@ export default {
                 id: agent.id,
                 name: agent.name,
                 responses: agent.responses,
-                firstResponse: agent.first_response ? dayjs(agent.first_response).format("h:mm A") : "--",
-                lastResponse: agent.last_response ? dayjs(agent.last_response).format("h:mm A") : "--",
+                firstResponse: agent.first_response ? dayjs(agent.first_response).format(this.$siteFormat("time", "h:mm A")) : "--",
+                lastResponse: agent.last_response ? dayjs(agent.last_response).format(this.$siteFormat("time", "h:mm A")) : "--",
                 avgPerDay: agent.avg_per_day
             }));
             this.activityGranularity = response.activity.granularity;

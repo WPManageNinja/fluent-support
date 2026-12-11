@@ -74,6 +74,7 @@ describe('ticket sidebar sanitizes third-party widget HTML', () => {
         app.config.globalProperties.$get = () => pending();
         app.config.globalProperties.$t = (s) => s;
         app.config.globalProperties.$dayjs = () => ({ format: () => '' });
+        app.config.globalProperties.$siteFormat = (kind, fallback) => fallback;
         app.config.globalProperties.$handleError = () => {};
         app.config.globalProperties.dateTimeFormat = () => '';
         app.config.globalProperties.appVars = {

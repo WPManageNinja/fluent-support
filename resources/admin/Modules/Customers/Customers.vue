@@ -175,7 +175,7 @@
                     </el-table-column>
                     <el-table-column v-if="isVisible('last_activity')" :label="$t('Last Activity')" width="150" class-name="fs_col_activity">
                         <template #default="{ row }">
-                            <span v-if="row.last_response_at" :title="dateTimeFormat(row.last_response_at, 'DD MMM YYYY, hh:mm A')">
+                            <span v-if="row.last_response_at" :title="dateTimeFormat(row.last_response_at, $siteFormat('datetime', 'DD MMM YYYY, hh:mm A'))">
                                 {{ $timeDiff(row.last_response_at) }}
                             </span>
                             <span v-else class="fs_customer_muted">--</span>
@@ -183,7 +183,7 @@
                     </el-table-column>
                     <el-table-column v-if="isVisible('created_at')" :label="$t('Created at')" width="140" class-name="fs_col_created">
                         <template #default="{ row }">
-                            {{ dateTimeFormat(row.created_at, 'DD MMM YYYY') }}
+                            {{ dateTimeFormat(row.created_at, $siteFormat('date', 'DD MMM YYYY')) }}
                         </template>
                     </el-table-column>
                     <el-table-column width="60" align="right" class-name="fs_col_actions">

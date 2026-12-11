@@ -20,7 +20,13 @@
                     </div>
                     <span class="fs_personal_performance_value">{{ stats?.interactions || 0 }}</span>
                 </div>
-                <div class="fs_personal_performance_item">
+                <!-- Opens the tickets this counts: mine, open, waiting for a reply -->
+                <component
+                    :is="waitingLink ? 'router-link' : 'div'"
+                    :to="waitingLink"
+                    class="fs_personal_performance_item"
+                    :class="{ fs_personal_performance_link: waitingLink }"
+                >
                     <div class="fs_personal_performance_icon_label">
                         <IconPack 
                             icon-key="waiting_tickets" 
@@ -29,10 +35,12 @@
                             :fill="iconColor"
                             class="fs_personal_performance_icon"
                         />
-                        <span class="fs_personal_performance_label">{{ $t('Waiting Tickets') }}<InfoTip :content="$t('Your open tickets where the customer sent the last reply. The date range does not change this number.')" /></span>
+                        <span class="fs_personal_performance_label">{{ $t('Waiting Tickets') }}<span @click.capture.prevent><InfoTip :content="$t('Your open tickets where the customer sent the last reply. The date range does not change this number.')" /></span></span>
                     </div>
-                    <span class="fs_personal_performance_value">{{ stats?.waiting_tickets || 0 }}</span>
-                </div>
+                    <span class="fs_personal_performance_value" :class="{ fs_personal_performance_value_link: waitingLink }">
+                        {{ stats?.waiting_tickets || 0 }}<ChevronRight v-if="waitingLink" class="fs_personal_performance_arrow" />
+                    </span>
+                </component>
                 <div class="fs_personal_performance_item">
                     <div class="fs_personal_performance_icon_label">
                         <IconPack 
@@ -114,13 +122,15 @@
 
 <script type="text/babel">
 import IconPack from "@/admin/Components/IconPack.vue";
+import ChevronRight from "@/admin/Components/Icons/ChevronRight.vue";
 import InfoTip from "@/admin/Components/InfoTip.vue";
 
 export default {
     name: "MyPerformanceReport",
     components: {
         InfoTip,
-        IconPack
+        IconPack,
+        ChevronRight
     },
     props: {
         reports: {
@@ -140,6 +150,16 @@ export default {
     },
 
     computed: {
+        waitingLink() {
+            const agentId = this.reports && this.reports[0] && this.reports[0].id;
+            if (!agentId) {
+                return null;
+            }
+            return {
+                name: 'tickets',
+                query: { filter_type: 'simple', status_type: 'open', waiting_for_reply: 'yes', agent_id: agentId }
+            };
+        },
         iconColor() {
             const computedStyle = getComputedStyle(document.documentElement);
             return computedStyle.getPropertyValue('--fs-stat-icon-color').trim() || '#525866';

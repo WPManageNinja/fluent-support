@@ -210,7 +210,7 @@ export default {
             const store = useTicketListStore();
             if (store.app_ready && this.$route.name !== "view_ticket") {
                 if (newProductId !== oldProductId) {
-                    store.filters.product_id = newProductId ? (Array.isArray(newProductId) ? newProductId : [newProductId]) : [];
+                    store.filters.product_id = newProductId ? [].concat(newProductId).map(Number) : [];
                     this.fetchTickets();
                 }
             }
@@ -460,9 +460,16 @@ export default {
             store.search = this.$route.query.search;
         }
 
+        // A dashboard tile link: show exactly its filters, not saved ones
         if (this.$route.query.filter_type) {
-            store.filter_type = this.$route.query.filter_type;
-            store.filters.status_type = this.$route.query.status_type;
+            const query = this.$route.query;
+            store.applyView({
+                status_type: query.status_type || 'open',
+                agent_id: query.agent_id ? [].concat(query.agent_id) : [],
+                // Numbers: the product filter dropdown matches its option ids strictly
+                product_id: query.product_id ? [].concat(query.product_id).map(Number) : [],
+                waiting_for_reply: query.waiting_for_reply || ''
+            });
         }
 
         // Cache-aware fetch: show cached data instantly, then silent background refresh

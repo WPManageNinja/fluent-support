@@ -35,6 +35,14 @@ describe('ViewTicket hasUnsentReply', () => {
         expect(await unsent({ response_body: '', attachments: [{ id: 3 }] })).toBe(true);
     });
 
+    it('counts a reply set aside while a scheduled reply is edited', async () => {
+        const cleared = { response_body: '<p><br></p>' };
+        expect(await unsent({ ...cleared, stashedComposer: { body: '<p>Mine</p>', attachments: [] } })).toBe(true);
+        expect(await unsent({ ...cleared, stashedComposer: { body: '', attachments: [{ id: 3 }] } })).toBe(true);
+        expect(await unsent({ ...cleared, stashedComposer: { body: '<p>&nbsp;</p>', attachments: [] } })).toBe(false);
+        expect(await unsent({ ...cleared, stashedComposer: null })).toBe(false);
+    });
+
     it('treats empty markup, or a closed box, as nothing to lose', async () => {
         expect(await unsent({ response_body: '<p>&nbsp;</p><p><br></p>' })).toBe(false);
         expect(await unsent({ response_body: '<p>Hello</p>' }, '')).toBe(false);

@@ -53,19 +53,19 @@
 
                         <!-- Stats Row -->
                         <div class="fs_agent_stats_row">
-                            <!-- Waiting -->
-                            <div class="fs_agent_stat">
-                                <IconPack iconKey="clock" :width="16" :height="16" class="fs_meta_icon" />
-                                <!-- translators: %d is the number of the agent's tickets waiting for a reply -->
-                                <span>{{ $_n('%d ticket waiting', '%d tickets waiting', agent.stats.waiting_today.count) }}</span>
-                            </div>
-
                             <!-- Responses -->
                             <div class="fs_agent_stat">
                                 <IconPack iconKey="responses" :width="16" :height="16" class="fs_meta_icon" />
                                 <!-- translators: %d is the number of replies the agent wrote today -->
                                 <span>{{ $_n('%d response', '%d responses', agent.stats.responses.count) }}</span>
                             </div>
+
+                            <!-- Waiting: opens the agent's open tickets waiting for a reply, the ones it counts -->
+                            <router-link :to="waitingLink(agent.agent_id)" class="fs_agent_stat fs_agent_stat_link">
+                                <IconPack iconKey="clock" :width="16" :height="16" class="fs_meta_icon" />
+                                <!-- translators: %d is the number of the agent's tickets waiting for a reply -->
+                                <span>{{ $_n('%d ticket waiting', '%d tickets waiting', agent.stats.waiting_today.count) }}</span>
+                            </router-link>
                         </div>
                     </div>
                 </div>
@@ -113,6 +113,12 @@ export default {
         }
     },
     methods: {
+        waitingLink(agentId) {
+            return {
+                name: 'tickets',
+                query: { filter_type: 'simple', status_type: 'open', waiting_for_reply: 'yes', agent_id: agentId }
+            };
+        },
         async fetchAgentPerformance() {
             this.fetching = true;
             try {

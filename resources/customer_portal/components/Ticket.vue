@@ -85,11 +85,11 @@
                                         <!-- Imported tickets can be closed with no close date. -->
                                         <template v-if="ticket.resolved_at && ticket.closed_by_person">
                                             <!-- translators: %1$s is the date the ticket was closed, %2$s the name of the person who closed it -->
-                                            {{ $t('This ticket was closed on %1$s by %2$s.', ticket.resolved_at, getHumanName(ticket.closed_by_person)) }}
+                                            {{ $t('This ticket was closed on %1$s by %2$s.', ticket.resolved_date || ticket.resolved_at, getHumanName(ticket.closed_by_person)) }}
                                         </template>
                                         <template v-else-if="ticket.resolved_at">
                                             <!-- translators: %s is the date the ticket was closed -->
-                                            {{ $t('This ticket was closed on %s.', ticket.resolved_at) }}
+                                            {{ $t('This ticket was closed on %s.', ticket.resolved_date || ticket.resolved_at) }}
                                         </template>
                                         <template v-else-if="ticket.closed_by_person">
                                             <!-- translators: %s is the name of the person who closed the ticket -->
@@ -106,7 +106,7 @@
                             </div>
                         </div>
 
-                        <inline-reply v-if="ticket.status !== 'closed'" @created="recordNewResponse" :ticket="ticket"/>
+                        <inline-reply ref="inlineReply" v-if="ticket.status !== 'closed'" @created="recordNewResponse" :ticket="ticket"/>
                     </div>
                 </div>
 
@@ -324,7 +324,7 @@
                 </template>
             </el-skeleton>
             <div style="padding: 20px; text-align: center;" class="fs_ticket_body" v-else-if="error_message">
-                <p v-html="error_message"></p>
+                <p>{{ error_message }}</p>
                 <el-button type="primary" @click="$router.push({ name: 'dashboard' })" size="small">
                     {{ $t('View Your Tickets') }}
                 </el-button>
@@ -407,13 +407,13 @@ export default {
                     this.signon_id = response.sign_on_id;
                 })
                 .catch((errors) => {
-                    let message = this.$t('Unknown error. Please reload this page');
-                    if (errors.responseJSON?.errors?.message) {
-                        message = errors.responseJSON?.errors?.message;
-                    } else if (errors.responseJSON?.message) {
-                        message = errors.responseJSON?.message;
+                    // A deleted ticket replaces the thread too, unless that would discard a reply being written.
+                    if (errors?.code === 'fs_ticket_not_found' && !this.$refs.inlineReply?.hasUnsentReply()) {
+                        this.ticket = false;
+                        this.error_message = this.$t('This ticket no longer exists or you do not have access to it.');
+                        return;
                     }
-                    this.error_message = message;
+                    this.error_message = errors?.message || this.$t('Unknown error. Please reload this page');
                     this.$handleError(errors);
                 })
                 .finally(() => {
@@ -471,6 +471,7 @@ export default {
         applyTicketStatus(ticket) {
             this.ticket.status = ticket.status;
             this.ticket.resolved_at = ticket.resolved_at || null;
+            this.ticket.resolved_date = ticket.resolved_date || '';
             this.ticket.closed_by_person = ticket.closed_by_person || null;
         },
         recordNewResponse(response, ticket) {

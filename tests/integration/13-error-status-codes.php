@@ -2,7 +2,7 @@
 /**
  * Controller errors carry a fitting HTTP status: a missing record is 404, an
  * exception thrown with a 401/403/404/409 code keeps it, everything else is
- * 422. The message body does not change.
+ * 422. A missing record's message never names the model class.
  */
 
 return function () {
@@ -11,7 +11,7 @@ return function () {
         $result = FsTest::rest('GET', '/tickets/999999999');
 
         FsTest::assertSame(404, $result['status'], 'status');
-        FsTest::assert(!empty($result['data']['message']), 'message present');
+        FsTest::assertSame('This ticket no longer exists.', $result['data']['message'] ?? null, 'message');
     });
 
     FsTest::case('an invalid bulk value is still 422', function () {

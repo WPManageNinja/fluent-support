@@ -471,8 +471,12 @@ return function () {
 
             $becomeUser($claimantUserId);
 
-            FsTest::assert(EmailClaimService::getDivergence() === null,
-                'an address already held by another accounts record must not be offered for claiming');
+            // The claimant changed its email itself, so it sees the verify screen
+            // (reason 'unverified'), never a move offer that reveals the holder.
+            // Confirming is refused below.
+            $offer = EmailClaimService::getDivergence();
+            FsTest::assert($offer === null || $offer['reason'] === 'unverified',
+                'an address already held by another accounts record must not get a move offer');
 
             $token = EmailClaimService::buildToken(
                 Customer::where('user_id', $claimantUserId)->first()->id,

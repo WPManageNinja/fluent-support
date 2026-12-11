@@ -461,7 +461,7 @@ export default {
             }
             this.granularity = response.granularity;
             this.chartLabels = response.granularity === "day"
-                ? response.labels.map((date) => this.$dayjs(date).format("MMM D"))
+                ? response.labels.map((date) => this.$dayjs(date).format(this.$siteFormat("short", "MMM D")))
                 : response.labels;
             this.ticketCreation = response.ticket_creation;
             this.agentReplies = response.agent_replies;
@@ -573,7 +573,7 @@ export default {
                     }
                     this.granularity = response.granularity;
                     this.chartLabels = response.granularity === "day"
-                        ? response.labels.map((date) => this.$dayjs(date).format("MMM D"))
+                        ? response.labels.map((date) => this.$dayjs(date).format(this.$siteFormat("short", "MMM D")))
                         : response.labels;
                     this.ticketCreation = response.ticket_creation;
                     this.agentReplies = response.agent_replies;

@@ -107,7 +107,11 @@ export default {
                     this.$setTitle(response.mailbox.name + ' Settings');
                 })
                 .catch((errors) => {
-                    this.$handleError(errors)
+                    this.$handleError(errors);
+                    // Only when the agent is still on this mailbox's page.
+                    if (String(this.$route.params.box_id) === String(this.box_id)) {
+                        this.$router.replace({ name: 'mailboxes' });
+                    }
                 })
                 .always(() => {
                     this.fetching = false;

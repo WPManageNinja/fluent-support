@@ -36,6 +36,7 @@
 @use "elements/notifications.scss";
 @use "elements/system_tools";
 @use "../common/attachmentPreview.scss";
+@use "elements/ticket_overview";
 
 @include date.fs-date-range-picker-panel;
 
@@ -94,9 +95,10 @@
         }
     }
 
-    // Table header search, bulk action and Time Sheet selects: 32px controls in the 57px toolbar.
+    // Table header search, bulk action, Time Sheet and Saved Replies selects: 32px controls in the 57px toolbar.
     .fs_table_header .fs_bulk_actions .el-select__wrapper,
-    .fs_table_header .fs_time_sheet_filter_panel .el-select__wrapper {
+    .fs_table_header .fs_time_sheet_filter_panel .el-select__wrapper,
+    .fs_table_header .fs_saved_replies_product_filter .el-select__wrapper {
         min-height: 32px;
         padding-top: 3px;
         padding-bottom: 3px;
@@ -2655,6 +2657,11 @@ textarea {
     .el-button.is-text {
         padding: 5px;
     }
+
+    .fs_saved_replies_product_filter {
+        width: 220px;
+        margin-right: auto;
+    }
 }
 
 .fs_skeleton {
@@ -3570,52 +3577,10 @@ textarea {
     }
 }
 
-.fs-email-subject-tooltip {
-    position: relative;
+.fs_email_subject_tip {
     display: inline-flex;
     align-items: center;
     cursor: help;
-}
-.fs-email-subject-tooltip::after {
-    content: attr(data-tooltip);
-    position: absolute;
-    top: calc(100% + 8px);
-    left: 50%;
-    transform: translateX(-50%);
-    padding: 8px 12px;
-    background: #303133;
-    color: #fff;
-    font-size: 12px;
-    line-height: 1.5;
-    min-width: 220px;
-    max-width: 360px;
-    white-space: normal;
-    border-radius: 4px;
-    box-shadow: 0 2px 12px 0 rgba(0, 0, 0, 0.2);
-    opacity: 0;
-    visibility: hidden;
-    transition: opacity 0.2s, visibility 0.2s;
-    pointer-events: none;
-    z-index: 9999;
-}
-.fs-email-subject-tooltip::before {
-    content: '';
-    position: absolute;
-    top: calc(100% + 2px);
-    left: 50%;
-    transform: translateX(-50%);
-    border: 6px solid transparent;
-    border-bottom-color: #303133;
-    opacity: 0;
-    visibility: hidden;
-    transition: opacity 0.2s, visibility 0.2s;
-    pointer-events: none;
-    z-index: 10000;
-}
-.fs-email-subject-tooltip:hover::after,
-.fs-email-subject-tooltip:hover::before {
-    opacity: 1;
-    visibility: visible;
 }
 
 .fs_breadcrumb {

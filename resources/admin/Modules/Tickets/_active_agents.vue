@@ -108,6 +108,11 @@ export default {
                     this.scheduleNextEvent();
                 })
                 .catch((errors) => {
+                    // The ticket was deleted: nothing left to poll.
+                    if (errors?.code === 'fs_ticket_not_found') {
+                        this.app_off = true;
+                        return;
+                    }
                     console.error(errors);
                     this.scheduleNextEvent(true);
                 })
@@ -117,7 +122,7 @@ export default {
         },
         activityOff() {
             this.app_off = true;
-            this.$del(`tickets/${this.ticket_id}/live_activity`);
+            this.$del(`tickets/${this.ticket_id}/live_activity`).catch(() => {});
         },
     }
 }

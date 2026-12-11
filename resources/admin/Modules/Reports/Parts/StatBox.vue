@@ -1,5 +1,5 @@
 <template>
-    <div class="fs_stat_box">
+    <component :is="to ? 'router-link' : 'div'" :to="to" class="fs_stat_box" :class="{ fs_stat_box_link: to }">
         <div class="fs_stat_icon">
             <IconPack
                 :icon-key="icon"
@@ -9,10 +9,11 @@
             />
         </div>
         <div class="fs_stat_content">
-            <p class="fs_stat_label">{{ label }}<InfoTip v-if="tooltip" :content="tooltip" /></p>
+            <!-- Capture + prevent: tapping the tip must not follow the box's link -->
+            <p class="fs_stat_label">{{ label }}<span v-if="tooltip" @click.capture.prevent><InfoTip :content="tooltip" /></span></p>
             <span class="fs_stat_value">{{ value }}</span>
         </div>
-    </div>
+    </component>
 </template>
 
 <script type="text/babel">
@@ -49,6 +50,11 @@ export default {
         iconColor: {
             type: String,
             default: ''
+        },
+        // A route: the box then opens it
+        to: {
+            type: Object,
+            default: null
         }
     },
     computed: {

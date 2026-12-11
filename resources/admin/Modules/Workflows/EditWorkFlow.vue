@@ -111,7 +111,7 @@
                                 </div>
                                 <div class="fs_timeline_content">
                                     <div class="fs_activity_description" v-html="sanitize(run.description)"></div>
-                                    <div class="fs_activity_time">{{ dateTimeFormat(run.created_at, 'MMM D, YYYY, h:mm A') }}</div>
+                                    <div class="fs_activity_time">{{ dateTimeFormat(run.created_at, $siteFormat('datetime', 'MMM D, YYYY, h:mm A')) }}</div>
                                 </div>
                             </div>
                         </div>

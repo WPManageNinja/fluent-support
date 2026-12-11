@@ -96,7 +96,7 @@ export default {
         triggerLabel() {
             if (this.isSnapshotView) {
                 // Date and time: snapshots span several days.
-                const stamp = `${dayjs(this.selectedSnapshot.date).format("MMM D")}, ${this.selectedSnapshot.time}`;
+                const stamp = `${dayjs(this.selectedSnapshot.date).format(this.$siteFormat("short", "MMM D"))}, ${this.selectedSnapshot.time}`;
                 // translators: %s is the snapshot date and time, e.g. "Nov 18, 2:00 PM"
                 return this.$t("Snapshot: %s", stamp);
             }
@@ -116,7 +116,7 @@ export default {
                         : stamp.isSame(dayjs().subtract(1, "day"), "day")
                             ? this.$t("Yesterday")
                             : null;
-                    const formattedDate = stamp.format("MMM DD, YYYY").toUpperCase();
+                    const formattedDate = stamp.format(this.$siteFormat("date", "MMM DD, YYYY")).toUpperCase();
                     groupsByDate[dateKey] = {
                         label: dayLabel ? `${dayLabel}, ${formattedDate}` : formattedDate,
                         items: []
@@ -127,7 +127,7 @@ export default {
                 groupsByDate[dateKey].items.push({
                     id: snapshot.id,
                     date: dateKey,
-                    time: stamp.format("h:mm A")
+                    time: stamp.format(this.$siteFormat("time", "h:mm A"))
                 });
             });
 

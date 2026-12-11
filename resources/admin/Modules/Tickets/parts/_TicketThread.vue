@@ -19,11 +19,11 @@
 
                             <div>
                                 <!-- translators: %s is the date and time the draft was created -->
-                                <span class="fs_message_timestamp" v-if="draftData?.created_at" :title="$t('Draft created at %s', draftData.created_at)">
+                                <span class="fs_message_timestamp" v-if="draftData?.created_at" :title="$t('Draft created at %s', dateTimeFormat(draftData.created_at, $siteFormat('datetime', 'YYYY-MM-DD HH:mm:ss')))">
                                     {{ $timeDiff(draftData.created_at) }}
                                 </span>
                                 <!-- translators: %s is the date and time the draft was last updated -->
-                                <span class="fs_message_timestamp" v-else-if="draftData?.updated_at" :title="$t('Draft updated at %s', draftData.updated_at)">
+                                <span class="fs_message_timestamp" v-else-if="draftData?.updated_at" :title="$t('Draft updated at %s', dateTimeFormat(draftData.updated_at, $siteFormat('datetime', 'YYYY-MM-DD HH:mm:ss')))">
                                     {{ $timeDiff(draftData.updated_at) }}
                                 </span>
                             </div>
@@ -67,9 +67,9 @@
                     <template v-if="!isSystemActivity(conversation) && activityNeedsActor(conversation)"><span class="fs_activity_actor">{{ conversation.person.full_name }}</span>{{ ' ' }}</template>
                     <span class="fs_activity_body" v-html="santizeContent(conversation.content)"></span>
                     <!-- translators: %s is the date and time the activity was recorded -->
-                    <span class="fs_activity_time" :title="$t('Conversation created at %s', conversation.created_at)">{{ $timeDiff(conversation.created_at) }}</span>
+                    <span class="fs_activity_time" :title="$t('Conversation created at %s', dateTimeFormat(conversation.created_at, $siteFormat('datetime', 'YYYY-MM-DD HH:mm:ss')))">{{ $timeDiff(conversation.created_at) }}</span>
                 </div>
-                <lazy-dropdown v-if="canManageTickets" class="fs_activity_actions" :persistent="false" @command="$emit('response-command', $event)" trigger="click">
+                <lazy-dropdown v-if="canDeleteResponses" class="fs_activity_actions" :persistent="false" @command="$emit('response-command', $event)" trigger="click">
                     <el-button class="fs_more_btn" :aria-label="$t('More Actions')">
                         <el-icon><MoreFilled /></el-icon>
                     </el-button>
@@ -120,7 +120,7 @@
                             <!-- Timestamp -->
                             <div>
                                 <!-- translators: %s is the date and time the reply was posted -->
-                                <span class="fs_message_timestamp" :title="$t('Conversation created at %s', conversation.created_at)">
+                                <span class="fs_message_timestamp" :title="$t('Conversation created at %s', dateTimeFormat(conversation.created_at, $siteFormat('datetime', 'YYYY-MM-DD HH:mm:ss')))">
                                     {{ $timeDiff(conversation.created_at) }}
                                 </span>
                             </div>
@@ -155,7 +155,7 @@
                                                 {{ $t('Split Ticket') }}
                                             </el-dropdown-item>
                                             <el-dropdown-item
-                                                v-if="canManageTickets"
+                                                v-if="canDeleteResponses"
                                                 :command="{ type: 'delete', conversation: conversation }"
                                                 icon="Delete"> {{ $t('Delete') }}
                                             </el-dropdown-item>
@@ -231,7 +231,7 @@
                             <!-- Timestamp and Email Row -->
                             <div class="fs_message_time_row">
                                 <!-- translators: %s is the date and time the ticket was created -->
-                                <span class="fs_message_timestamp" :title="$t('Ticket created at %s', ticket.created_at)">
+                                <span class="fs_message_timestamp" :title="$t('Ticket created at %s', dateTimeFormat(ticket.created_at, $siteFormat('datetime', 'YYYY-MM-DD HH:mm:ss')))">
                                     {{ $timeDiff(ticket.created_at) }}
                                 </span>
                                 <span class="fs_message_separator"> • </span>
@@ -294,7 +294,7 @@
                 {{ $t('%s started this conversation', ticket.created_by_agent.full_name) }}
             </template>
             <span class="fs_message_separator"> • </span>
-            <span :title="ticket.created_at">{{ $timeDiff(ticket.created_at) }}</span>
+            <span :title="dateTimeFormat(ticket.created_at, $siteFormat('datetime', 'YYYY-MM-DD HH:mm:ss'))">{{ $timeDiff(ticket.created_at) }}</span>
         </div>
 
         <!-- Custom Field Edit Dialog -->
@@ -387,6 +387,12 @@ export default {
         };
     },
     computed: {
+        // Same gate as the server: managing a ticket is not enough to delete a response.
+        canDeleteResponses() {
+            return !!this.canManageTickets
+                && (this.appVars.me?.permissions || []).includes('fst_delete_tickets');
+        },
+
         ticketCc() {
             return (this.ticket?.carbon_copy || '').split(',').map(e => e.trim()).filter(Boolean);
         },

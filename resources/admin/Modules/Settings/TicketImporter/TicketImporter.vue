@@ -69,7 +69,11 @@
                                 <div v-if="imporing && currently_importing == setting.handler" class="fs_progress_container">
                                     <div class="fs_progress_line">
                                         <div class="fs_progress_text_wrapper">
-                                            <span class="fs_progress_text">{{ $t('Migrating...') }}</span>
+                                            <span v-if="rate_limit_wait" class="fs_progress_text">
+                                                <!-- translators: %s: number of seconds -->
+                                                {{ $t('Rate limited by the source. Continuing in %s seconds...', rate_limit_wait) }}
+                                            </span>
+                                            <span v-else class="fs_progress_text">{{ $t('Migrating...') }}</span>
                                             <span class="fs_progress_percentage">{{ completed }}%</span>
                                         </div>
 
@@ -128,13 +132,20 @@
             </div>
 
             <!-- Delete confirmation dialog -->
-            <el-dialog v-if="!had_tickets" v-model="import_done" :title="$t('Delete Imported Tickets')" class="fs_dialog">
+            <el-dialog
+                v-if="!had_tickets"
+                v-model="import_done"
+                :title="$t('Delete Imported Tickets')"
+                width="440px"
+                class="fs_dialog"
+                :append-to-body="true"
+            >
                 <span>{{ $t('Do you want to delete all imported tickets and their data?') }}</span>
                 <template #footer>
-                    <span class="dialog-footer">
-                        <el-button @click="import_done = false" type="primary">{{ $t('No') }}</el-button>
-                        <el-button type="danger" @click="deleteOldTicketsWithData(currently_importing)">
-                            {{ $t('Yes') }}
+                    <span class="fs_dialog_footer">
+                        <el-button class="fs_outline_btn" @click="import_done = false">{{ $t('Cancel') }}</el-button>
+                        <el-button class="fs_filled_btn" @click="deleteOldTicketsWithData(currently_importing)">
+                            {{ $t('Delete') }}
                         </el-button>
                     </span>
                 </template>
@@ -210,6 +221,8 @@ export default {
         return {
             settings: [],
             imporing: false,
+            rate_limit_wait: 0,
+            importRetryTimer: null,
             import_page: 1,
             total_tickets: 0,
             completedPercentage: 0,
@@ -225,6 +238,7 @@ export default {
             sass_systems: ['helpscout', 'freshdesk','zendesk'],
             import_from_sass: false,
             had_tickets: true,
+            can_delete_source: false,
             previous_migration_data: []
         }
     },
@@ -247,6 +261,7 @@ export default {
             this.loading = true;
             this.$get('ticket_importer').then((response) => {
                 this.settings = response.stats;
+                this.can_delete_source = !!response.can_delete_source;
                 this.settings.forEach((setting) => {
                     const handler = setting.handler;
                     this.previous_migration_data[handler] = setting;
@@ -326,6 +341,22 @@ export default {
                         return;
                     }
 
+                    if (response.rate_limited) {
+                        // The source asked us to slow down. Wait in the browser (a server
+                        // wait would hit the host's time limit), then run the same page again.
+                        this.import_page = response.next_page;
+                        if (response.total_tickets) {
+                            this.total_tickets = response.total_tickets;
+                            this.completed = response.completed;
+                        }
+                        this.rate_limit_wait = response.retry_after;
+                        this.importRetryTimer = setTimeout(() => {
+                            this.rate_limit_wait = 0;
+                            this.importTickets(handler);
+                        }, response.retry_after * 1000);
+                        return;
+                    }
+
                     if (response.has_more) {
                         this.import_page = response.next_page;
                         this.total_tickets = response.total_tickets;
@@ -352,7 +383,8 @@ export default {
                         }
 
                         if(!this.sass_systems.includes(handler)){
-                            this.import_done = true;
+                            // Deleting the source plugin's data needs a site administrator.
+                            this.import_done = this.can_delete_source;
                         } else{
                             this.config = {};
                             this.import_from_sass = true;
@@ -402,6 +434,10 @@ export default {
     mounted() {
         this.fetchSettings();
         this.$setTitle('Ticket Migrator');
+    },
+
+    beforeUnmount() {
+        clearTimeout(this.importRetryTimer);
     }
 }
 </script>

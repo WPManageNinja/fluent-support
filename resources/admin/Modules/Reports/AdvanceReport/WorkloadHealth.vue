@@ -386,7 +386,7 @@ export default {
             this.fetchWorkloadHealth();
         },
         formatWaitingSinceTime(datetime) {
-            return dayjs(datetime).format("h:mm A");
+            return dayjs(datetime).format(this.$siteFormat("time", "h:mm A"));
         },
         // `now` defaults to the actual current time for the live page, but a
         // snapshot must compare against the moment it was frozen — otherwise
@@ -400,7 +400,7 @@ export default {
             if (date.isSame(dayjs(now).subtract(1, "day"), "day")) {
                 return this.$t("Yesterday");
             }
-            return date.format("MMM D");
+            return date.format(this.$siteFormat("short", "MMM D"));
         },
         formatWaitTime(datetime, now = dayjs()) {
             const totalMinutes = Math.max(0, dayjs(now).diff(dayjs(datetime), "minute"));

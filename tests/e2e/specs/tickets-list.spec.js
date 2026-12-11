@@ -2,7 +2,7 @@
 // sidebar, opening a ticket, bulk actions. Every case narrows the list to this
 // run's tickets by searching for the run marker.
 import { test, expect } from '@playwright/test';
-import { api, fixtures, openTicketList, rowTitles, rows, searchMarker, watchErrors } from '../lib/app.js';
+import { adminPage, api, fixtures, openTicketList, rowTitles, rows, searchMarker, watchErrors } from '../lib/app.js';
 import { conversations, mailSent, php, reseed, ticket } from '../lib/lab.js';
 
 const titles = (fx, keys) => keys.map(key => `${key.charAt(0).toUpperCase() + key.slice(1).replace('_', ' ')} ticket ${fx.marker}`).sort();
@@ -71,6 +71,22 @@ test.describe('ticket list', () => {
         expect(listed).toContain(titles(fx, ['critical'])[0]);
         expect(listed).not.toContain(titles(fx, ['view'])[0]);
         expect(listed).not.toContain(titles(fx, ['new'])[0]);
+    });
+
+    test('a link that carries filters keeps them after a sidebar view was used', async ({ page }) => {
+        // The view leaves its route saved; opening the list again must not swap a link's own query for it.
+        const viewLoaded = api(page, 'GET', 'tickets');
+        await page.getByRole('link', { name: /^Critical \d+$/ }).click();
+        await viewLoaded;
+        await page.goto(adminPage + '#/');
+
+        const loaded = api(page, 'GET', 'tickets');
+        await page.evaluate(() => { window.location.hash = '#/tickets?agent_id=unassigned'; });
+        const response = await loaded;
+        const params = new URL(response.url()).searchParams;
+        expect(params.getAll('filters[agent_id]').concat(params.getAll('filters[agent_id][]'))).toEqual(['unassigned']);
+        await expect(rows(page).first()).toBeVisible();
+        expect(new URL(page.url()).hash).toContain('agent_id=unassigned');
     });
 
     test('the grid layout lists the same tickets', async ({ page }) => {

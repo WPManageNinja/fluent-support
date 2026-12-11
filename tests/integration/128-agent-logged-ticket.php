@@ -261,7 +261,7 @@ return function () {
 
         FsTest::case('both_flags_are_rejected_before_a_customer_is_created', function () use ($marker) {
             FsTest::interceptMail();
-            $email = $marker . '-both@example.invalid';
+            $email = $marker . '-both-flags@example.invalid';
 
             $result = FsTest::rest('POST', 'tickets', [
                 'ticket'      => ['title' => 'Both ' . $marker, 'content' => '<p>Body</p>', 'create_customer' => 'yes', 'agent_initiated' => 'yes', 'start_with_note' => 'yes'],

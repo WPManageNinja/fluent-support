@@ -33,7 +33,7 @@ export default {
             return buildTicketStats(this.ticket, {
                 $t: this.$t,
                 sourceLabel: (source) => this.$sourceLabel(source),
-                formatDate: (date) => this.dateTimeFormat(date, 'DD MMM YYYY, hh:mm A')
+                formatDate: (date) => this.dateTimeFormat(date, this.$siteFormat('datetime', 'DD MMM YYYY, hh:mm A'))
             });
         }
     }

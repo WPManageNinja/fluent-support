@@ -21,7 +21,7 @@
 
 return [
     'expected' => [
-        'POST'   => 99,
+        'POST'   => 100,
         'PUT'    => 18,
         'DELETE' => 18,
     ],
@@ -600,7 +600,7 @@ return [
             'skip'    => 'public by design: PublicPolicy',
         ],
 
-        // ---- ticket_importer (core, AdminSettingsPolicy) ----
+        // ---- ticket_importer (core, ImportPolicy; delete also needs manage_options) ----
         [
             'label'   => 'ticket_importer: import',
             'method'  => 'POST',

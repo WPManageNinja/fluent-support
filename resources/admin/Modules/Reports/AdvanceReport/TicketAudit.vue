@@ -491,7 +491,7 @@ export default {
         },
         disabledDate: isFutureDate,
         formatDate(value) {
-            return value ? this.$dayjs(value).format("MMM D, h:mm A") : "—";
+            return value ? this.$dayjs(value).format(`${this.$siteFormat("short", "MMM D")}, ${this.$siteFormat("time", "h:mm A")}`) : "—";
         },
         handleDateChange() {
             this.$emit("date-change", this.localDateRange);

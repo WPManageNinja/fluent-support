@@ -12,8 +12,8 @@
                     <span class="fs_prev_ticket_status" :class="'fs_prev_status_' + ticket.status">
                         {{ statusLabel(ticket.status) }}
                     </span>
-                    <span class="fs_prev_ticket_time" :title="$dayjs(ticketDate(ticket)).format('D MMM YYYY, HH:mm')">
-                        {{ $dayjs(ticketDate(ticket)).format('MMM D, YYYY') }}
+                    <span class="fs_prev_ticket_time" :title="$dayjs(ticketDate(ticket)).format($siteFormat('datetime', 'D MMM YYYY, HH:mm'))">
+                        {{ $dayjs(ticketDate(ticket)).format($siteFormat('date', 'MMM D, YYYY')) }}
                     </span>
                 </span>
             </router-link>

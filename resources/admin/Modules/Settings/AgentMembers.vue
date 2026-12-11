@@ -359,11 +359,8 @@
                                 >
                                   <template #content>
                                       This permission alone lets the agent view customers and agents.
-                                      <br />
                                       It is not enough to delete customers. The agent must also be an
-                                      <br />
                                       administrator of this site, because deleting a customer also deletes
-                                      <br />
                                       their tickets, conversations and attachments.
                                   </template>
                                   <span>{{ node.label }}</span>

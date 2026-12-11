@@ -127,6 +127,8 @@
 import dayjs from 'dayjs';
 import NarrowPromo from '@/admin/Components/NarrowPromo.vue';
 import { formatUtcTime } from '@/common/dateTime';
+import { siteFormat } from '@/common/wpDateFormat';
+import { PICKER_LOCALE } from '@/admin/Bits/siteDate';
 
 /**
  * The ▾ next to Reply: schedule a new reply, or reschedule the one being edited ('pro'),
@@ -158,7 +160,7 @@ export default {
             return this.$t('Sends %s', formatUtcTime(this.blocked?.schedule?.scheduled_at));
         },
         dateLabel() {
-            return this.date ? dayjs(this.date).format('MMM D, YYYY') : '';
+            return this.date ? dayjs(this.date).format(siteFormat('date', 'MMM D, YYYY')) : '';
         },
         pickedAt() {
             const time = /^(\d{1,2}):(\d{2})\s*(AM|PM)$/i.exec(this.time || '');
@@ -172,7 +174,7 @@ export default {
             if (!this.pickedAt || dayjs().utcOffset() === 0) {
                 return '';
             }
-            return dayjs.unix(this.pickedAt).format('ddd, MMM D, h:mm A');
+            return dayjs.unix(this.pickedAt).format(`ddd, ${siteFormat('short', 'MMM D')}, ${siteFormat('time', 'h:mm A')}`);
         },
         formOpen() {
             return this.visible && this.step === 'form';
@@ -199,7 +201,7 @@ export default {
             }
 
             this.date = start.format('YYYY-MM-DD');
-            this.time = start.format('h:mm A');
+            this.time = start.locale(PICKER_LOCALE).format('h:mm A');
             this.closeTicket = !!closeTicket;
             this.error = '';
             this.step = 'form';

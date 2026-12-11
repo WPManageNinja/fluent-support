@@ -323,6 +323,70 @@ return function () {
                 AgentTicketAccess::resetCache();
             }
         });
+
+        FsTest::case('my-reports/stats works without fst_view_all_reports and only ever counts me', function () use ($rest, $mailbox, $agentA, $ticket, $reply, $counts, &$userIds, $adminId) {
+            // Own dates, so no other case counts these.
+            $from = '2002-02-05';
+            $to = '2002-02-08';
+            $makeUser = function ($permissions) use (&$userIds) {
+                $login = FsTest::uniq('fs-my-stats');
+                $userId = wp_insert_user(['user_login' => $login, 'user_pass' => wp_generate_password(24, true, true), 'user_email' => $login . '@example.test', 'role' => 'subscriber']);
+                $userIds[] = $userId;
+                PermissionManager::attachPermissions($userId, $permissions);
+                return $userId;
+            };
+            $actAs = function ($userId) {
+                wp_set_current_user($userId);
+                PermissionManager::currentUserPermissions(false);
+                AgentTicketAccess::resetCache();
+            };
+
+            $userId = $makeUser(['fst_manage_own_tickets']);
+            $viewer = FsFactory::agent(['user_id' => $userId]);
+            $mine = $ticket('2002-02-06 12:00:00', 'new', $viewer);
+            $ticket('2002-02-06 13:00:00', 'closed', $viewer, ['resolved_at' => '2002-02-07 13:00:00']);
+            $reply($mine, $viewer, '2002-02-06 12:30:00');
+            $expected = ['new_tickets' => 1, 'closed_tickets' => 1, 'responses' => 1, 'open_tickets' => 1];
+
+            $actAs($userId);
+            try {
+                $result = $rest('GET', '/my-reports/stats', ['date_range' => [$from, $to]]);
+                FsTest::assertHealthy($result, 'GET my-reports/stats');
+                $overall = $result['data']['overall_reports'] ?? [];
+                FsTest::assertSame($expected, $counts($overall), 'my counts');
+                FsTest::assertSame('Total Responses', $overall['responses']['title'] ?? null, 'responses label');
+
+                $other = $rest('GET', '/my-reports/stats', ['agent_id' => $agentA->id, 'customer_id' => 999999999, 'date_range' => [$from, $to]]);
+                FsTest::assertSame($expected, $counts($other['data']['overall_reports'] ?? []), 'filters in the request are ignored');
+
+                FsTest::assertSame(403, $rest('GET', '/reports/stats', ['agent_id' => $viewer->id])['status'], 'reports/stats stays closed');
+
+                $viewer->updateMeta('agent_restrictions', ['businessBoxRestrictions' => true, 'restrictedBusinessBoxes' => [(int) $mailbox->id]]);
+                AgentTicketAccess::resetCache();
+                $restricted = $rest('GET', '/my-reports/stats', ['date_range' => [$from, $to]]);
+                FsTest::assertSame(200, $restricted['status'], 'restricted agent status');
+                FsTest::assertSame(0, array_sum($counts($restricted['data']['overall_reports'] ?? [['count' => 1]])), 'restricted mailbox is not counted');
+
+                foreach (['fst_view_all_reports', 'fst_view_dashboard', 'fst_merge_tickets'] as $permission) {
+                    $otherId = $makeUser([$permission]);
+                    FsFactory::agent(['user_id' => $otherId]);
+                    $actAs($otherId);
+                    foreach (['stats', 'tickets-resolve-growth', 'response-growth', 'my-summary'] as $path) {
+                        FsTest::assertSame(200, $rest('GET', '/my-reports/' . $path)['status'], "my-reports/$path with only $permission");
+                    }
+                }
+
+                $noneId = $makeUser([]);
+                FsFactory::agent(['user_id' => $noneId]);
+                $actAs($noneId);
+                FsTest::assertSame(403, $rest('GET', '/my-reports/stats')['status'], 'an agent with no permission');
+
+                $actAs($makeUser(['fst_manage_own_tickets']));
+                FsTest::assertSame(403, $rest('GET', '/my-reports/stats')['status'], 'a user with no agent row');
+            } finally {
+                $actAs($adminId);
+            }
+        });
     } finally {
         require_once ABSPATH . 'wp-admin/includes/user.php';
         foreach ($userIds as $userId) {

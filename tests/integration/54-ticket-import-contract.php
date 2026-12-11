@@ -4,6 +4,10 @@
  * Freshdesk import through the REST endpoint, a re-run that skips what was
  * already imported, and the delete endpoint for a cloud source.
  *
+ * Deleting source tickets empties another plugin's tables, so it needs
+ * manage_options: a settings-only agent is refused and the stats answer tells
+ * the screen not to offer it. That agent's user is removed in the finally.
+ *
  * Freshdesk is never called: pre_http_request answers for it. The importer
  * checks that its host resolves to a public IP, so the case skips when the
  * lab has no DNS.
@@ -16,10 +20,12 @@
  * the finally.
  */
 
+use FluentSupport\App\Models\Agent;
 use FluentSupport\App\Models\Conversation;
 use FluentSupport\App\Models\Meta;
 use FluentSupport\App\Models\Person;
 use FluentSupport\App\Models\Ticket;
+use FluentSupport\App\Modules\PermissionManager;
 
 return function () {
 
@@ -87,6 +93,31 @@ return function () {
     $originalMigrated = get_option('_fs_migrate_freshdesk');
     $originalInfo = Meta::where('object_type', '_fs_freshdesk_migration_info')->get()->toArray();
 
+    $settingsLogin = FsTest::uniq('fs-import-settings');
+    $settingsUserId = wp_insert_user([
+        'user_login' => $settingsLogin,
+        'user_pass'  => wp_generate_password(24, true, true),
+        'user_email' => $settingsLogin . '@example.test',
+        'role'       => 'subscriber',
+    ]);
+    if (is_wp_error($settingsUserId)) {
+        throw new RuntimeException('Could not create user: ' . $settingsUserId->get_error_message());
+    }
+    $settingsAgentId = Agent::create(['email' => $settingsLogin . '@example.test', 'first_name' => 'Import', 'last_name' => 'Settings', 'user_id' => $settingsUserId])->id;
+    PermissionManager::attachPermissions($settingsUserId, ['fst_view_tickets', 'fst_manage_settings']);
+
+    $asSettingsAgent = function (callable $callback) use ($settingsUserId) {
+        $adminId = get_current_user_id();
+        wp_set_current_user($settingsUserId);
+        PermissionManager::currentUserPermissions(false);
+        try {
+            return $callback();
+        } finally {
+            wp_set_current_user($adminId);
+            PermissionManager::currentUserPermissions(false);
+        }
+    };
+
     add_filter('pre_http_request', $fakeFreshdesk, 10, 3);
 
     try {
@@ -103,6 +134,29 @@ return function () {
                 sort($statKeys);
                 FsTest::assertSame(['handler', 'last_migrated', 'name', 'previously_imported', 'type'], $statKeys, $handler . ' keys');
                 FsTest::assertSame('sass', $byHandler[$handler]['type'] ?? null, $handler . ' type');
+            }
+            FsTest::assertSame(true, $result['data']['can_delete_source'] ?? null, 'an administrator may delete source tickets');
+        });
+
+        FsTest::case('importer_settings_agent_is_not_a_site_administrator', function () use ($settingsUserId) {
+            FsTest::assertSame(false, user_can($settingsUserId, 'manage_options'), 'the agent in this scenario has no manage_options');
+            FsTest::assertSame(true, in_array('fst_manage_settings', PermissionManager::getUserPermissions($settingsUserId), true), 'the agent has settings access');
+        });
+
+        FsTest::case('importer_settings_agent_can_read_stats_but_is_not_offered_delete', function () use ($asSettingsAgent) {
+            $result = $asSettingsAgent(function () {
+                return FsTest::rest('GET', '/ticket_importer');
+            });
+            FsTest::assertHealthy($result, 'stats as settings agent');
+            FsTest::assertSame(false, $result['data']['can_delete_source'] ?? null, 'delete not offered');
+        });
+
+        FsTest::case('importer_delete_source_needs_manage_options', function () use ($asSettingsAgent) {
+            foreach (['support-candy', 'js-helpdesk', 'awesome-support', 'freshdesk'] as $handler) {
+                $result = $asSettingsAgent(function () use ($handler) {
+                    return FsTest::rest('DELETE', '/ticket_importer/delete', ['handler' => $handler, 'page' => 1]);
+                });
+                FsTest::assertSame(403, (int) $result['status'], $handler . ' delete refused for a settings-only agent');
             }
         });
 
@@ -246,6 +300,10 @@ return function () {
         });
     } finally {
         remove_filter('pre_http_request', $fakeFreshdesk, 10);
+
+        Agent::where('id', $settingsAgentId)->delete();
+        require_once ABSPATH . 'wp-admin/includes/user.php';
+        wp_delete_user($settingsUserId);
 
         $ticketIds = Meta::where('object_type', 'ticket_meta')->where('key', '_freshdesk_origin_id')->where('value', $originId)->pluck('object_id')->toArray();
         if ($ticketIds) {

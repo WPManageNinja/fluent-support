@@ -60,10 +60,20 @@ printf 'Installing FluentCommunity...\n'
 wp_cli plugin is-installed fluent-community || wp_cli plugin install fluent-community >/dev/null
 wp_cli plugin activate fluent-community >/dev/null
 
+# Easy Digital Downloads backs the EDD widget E2E spec, which activates it for
+# its run and fails without it. Left inactive: with WooCommerce it exhausts WP-CLI memory.
+printf 'Installing Easy Digital Downloads...\n'
+wp_cli plugin is-installed easy-digital-downloads || wp_cli plugin install easy-digital-downloads >/dev/null
+
 # FluentCRM backs the FluentCRM settings E2E spec, which fails without it.
 printf 'Installing FluentCRM...\n'
 wp_cli plugin is-installed fluent-crm || wp_cli plugin install fluent-crm >/dev/null
 wp_cli plugin activate fluent-crm >/dev/null
+
+# German and Russian core translations: tests/e2e/specs/date-locale.spec.js (German, skipped when offline) and
+# the convert() against wp_date() test in tests/integration/131-admin-date-locale.php (both).
+wp_cli language core install de_DE >/dev/null 2>&1 || echo 'de_DE language pack not installed; the date locale E2E will skip.'
+wp_cli language core install ru_RU >/dev/null 2>&1 || echo 'ru_RU language pack not installed; the date format integration test will fail.'
 
 printf 'Seeding lab fixtures...\n'
 wp_cli eval-file wp-content/plugins/fluent-support/tests/lab/seed.php

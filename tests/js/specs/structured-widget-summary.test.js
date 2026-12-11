@@ -51,6 +51,7 @@ const mount = async (state) => {
     app.component('ElTooltip', { render() { return h('div', this.$slots.default?.()); } });
     app.config.globalProperties.$t = (s) => s;
     app.config.globalProperties.$dayjs = dayjs;
+    app.config.globalProperties.$siteFormat = (kind, fallback) => fallback;
     app.mount(el);
     await nextTick();
     return el;

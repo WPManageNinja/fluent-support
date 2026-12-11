@@ -16,6 +16,7 @@ return function () {
     $adminId = get_current_user_id();
     $viewerUserId = 0;
     $watchedTicketId = 0;
+    $suggestedTicketId = 0;
     $marker = FsFactory::marker();
 
     $runAs = function ($userId) {
@@ -57,6 +58,7 @@ return function () {
             'mailbox_id'  => $mailbox->id,
             'status'      => 'new',
         ]);
+        $suggestedTicketId = (int) $suggested->id;
 
         // Assigned to another agent; the viewer watches it.
         $watched = FsFactory::ticket([
@@ -130,9 +132,52 @@ return function () {
             $assertNoPrivateData($row, 'watched');
             FsTest::assertSame($otherAgent->full_name, $row['agent']['full_name'] ?? null, 'assigned agent name');
         });
+
+        // Watching grants no access: the card shows only watched tickets the viewer can open.
+        FsTest::case('ticket_to_watch_hides_tickets_outside_visibility', function () use (
+            $cards, $findTicket, $watched, $suggested, $viewerUserId
+        ) {
+            if (!defined('FLUENTSUPPORTPRO')) {
+                FsTest::skip('Tickets to Watch is a Pro card');
+                return;
+            }
+
+            TagPivot::create(['tag_id' => $suggested->agent_id, 'source_id' => $suggested->id, 'source_type' => 'ticket_watcher']);
+            PermissionManager::attachPermissions($viewerUserId, ['fst_manage_own_tickets']);
+
+            try {
+                $rows = $cards()['ticket_to_watch'] ?? [];
+                FsTest::assert($findTicket($rows, $watched->id) === null, 'a watched ticket assigned to another agent must not show for an assigned-only viewer');
+                FsTest::assert($findTicket($rows, $suggested->id) !== null, 'a watched ticket assigned to the viewer still shows');
+            } finally {
+                PermissionManager::attachPermissions($viewerUserId, ['fst_manage_other_tickets']);
+            }
+        });
+
+        FsTest::case('ticket_to_watch_hides_restricted_mailbox', function () use (
+            $cards, $findTicket, $watched, $viewer, $mailbox, $runAs, $adminId
+        ) {
+            if (!defined('FLUENTSUPPORTPRO')) {
+                FsTest::skip('Tickets to Watch is a Pro card');
+                return;
+            }
+
+            $viewer->updateMeta('agent_restrictions', [
+                'businessBoxRestrictions' => 'yes',
+                'restrictedBusinessBoxes' => [(int) $mailbox->id],
+            ]);
+
+            try {
+                $rows = $cards()['ticket_to_watch'] ?? [];
+                FsTest::assert($findTicket($rows, $watched->id) === null, 'a watched ticket in a restricted inbox must not show');
+            } finally {
+                $viewer->updateMeta('agent_restrictions', []);
+                $runAs($adminId);
+            }
+        });
     } finally {
         if ($watchedTicketId) {
-            TagPivot::where('source_type', 'ticket_watcher')->where('source_id', $watchedTicketId)->delete();
+            TagPivot::where('source_type', 'ticket_watcher')->whereIn('source_id', array_filter([$watchedTicketId, $suggestedTicketId]))->delete();
         }
         $runAs($adminId);
         if ($viewerUserId && !is_wp_error($viewerUserId)) {

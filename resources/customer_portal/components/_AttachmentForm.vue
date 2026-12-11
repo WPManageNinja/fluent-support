@@ -129,7 +129,7 @@ export default {
             let message = 'File failed to upload';
             try {
                 let errorResponse = JSON.parse(err.message);
-                message = errorResponse.file?.mimetypes || message;
+                message = errorResponse.file?.mimetypes || errorResponse.message || message;
             } catch (e) {
                 // console.error("Upload error:", err);
             }

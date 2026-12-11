@@ -61,8 +61,12 @@
                         <span style="display: flex; align-items: center; gap: 4px;">
                             {{ $t('Email Subject') }}
                             <span
-                                class="fs-email-subject-tooltip"
-                                :data-tooltip="$t('can_not_edit_subject')"
+                                v-tip.bottom="$t('can_not_edit_subject')"
+                                class="fs_email_subject_tip"
+                                tabindex="0"
+                                role="img"
+                                :aria-label="$t('can_not_edit_subject')"
+                                @click.prevent
                             >
                                 <el-icon><InfoFilled /></el-icon>
                             </span>

@@ -155,6 +155,7 @@
             "ticket.product_id",
             "ticket.product_source",
             "ticket.resolved_at",
+            "ticket.resolved_date",
             "ticket.response_count",
             "ticket.serial_number",
             "ticket.slug",
@@ -235,6 +236,7 @@
             "ticket.product_id",
             "ticket.product_source",
             "ticket.resolved_at",
+            "ticket.resolved_date",
             "ticket.response_count",
             "ticket.serial_number",
             "ticket.slug",
@@ -250,6 +252,7 @@
     "customer GET customer-portal/tickets/{unknown}": {
         "status": 404,
         "paths": [
+            "code",
             "message"
         ]
     },
@@ -299,6 +302,7 @@
             "message",
             "ticket.id",
             "ticket.resolved_at",
+            "ticket.resolved_date",
             "ticket.serial_number",
             "ticket.status"
         ]
@@ -309,6 +313,7 @@
             "message",
             "ticket.id",
             "ticket.resolved_at",
+            "ticket.resolved_date",
             "ticket.serial_number",
             "ticket.status"
         ]
@@ -321,6 +326,7 @@
             "response.content",
             "response.conversation_type",
             "response.created_at",
+            "response.human_date",
             "response.id",
             "response.person.avatar",
             "response.person.first_name",
@@ -336,6 +342,7 @@
             "response.updated_at",
             "ticket.id",
             "ticket.resolved_at",
+            "ticket.resolved_date",
             "ticket.serial_number",
             "ticket.status"
         ]
@@ -343,18 +350,21 @@
     "customer POST customer-portal/tickets/{unknown}/agent-feedback": {
         "status": 404,
         "paths": [
+            "code",
             "message"
         ]
     },
     "customer POST customer-portal/tickets/{unknown}/close": {
         "status": 404,
         "paths": [
+            "code",
             "message"
         ]
     },
     "customer POST customer-portal/tickets/{unknown}/responses": {
         "status": 404,
         "paths": [
+            "code",
             "message"
         ]
     },
@@ -485,6 +495,7 @@
             "ticket.product_id",
             "ticket.product_source",
             "ticket.resolved_at",
+            "ticket.resolved_date",
             "ticket.response_count",
             "ticket.serial_number",
             "ticket.slug",
@@ -527,6 +538,7 @@
             "response.content",
             "response.conversation_type",
             "response.created_at",
+            "response.human_date",
             "response.id",
             "response.person.avatar",
             "response.person.first_name",
@@ -542,6 +554,7 @@
             "response.updated_at",
             "ticket.id",
             "ticket.resolved_at",
+            "ticket.resolved_date",
             "ticket.serial_number",
             "ticket.status"
         ]
@@ -549,24 +562,28 @@
     "stranger GET customer-portal/tickets/{id}": {
         "status": 404,
         "paths": [
+            "code",
             "message"
         ]
     },
     "stranger POST customer-portal/tickets/{id}/agent-feedback": {
         "status": 404,
         "paths": [
+            "code",
             "message"
         ]
     },
     "stranger POST customer-portal/tickets/{id}/close": {
         "status": 404,
         "paths": [
+            "code",
             "message"
         ]
     },
     "stranger POST customer-portal/tickets/{id}/responses": {
         "status": 404,
         "paths": [
+            "code",
             "message"
         ]
     }

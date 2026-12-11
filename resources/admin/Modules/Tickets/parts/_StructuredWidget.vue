@@ -348,13 +348,13 @@ export default {
         // Absolute short date ("Oct 15, 2026") for summary figures and item dates.
         displayShort(value, type) {
             if (this.isDate(value, type)) {
-                return this.$dayjs(value).format('MMM D, YYYY');
+                return this.$dayjs(value).format(this.$siteFormat('date', 'MMM D, YYYY'));
             }
             return this.isText(value) ? value : '-';
         },
         fullValue(value, type) {
             if (this.isDate(value, type)) {
-                return this.$dayjs(value).format('MMM D, YYYY h:mm A');
+                return this.$dayjs(value).format(this.$siteFormat('datetime', 'MMM D, YYYY h:mm A'));
             }
             return '';
         },

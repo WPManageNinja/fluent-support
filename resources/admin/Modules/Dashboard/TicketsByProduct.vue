@@ -1,14 +1,15 @@
 <template>
     <div class="fs_tickets_by_product">
         <div v-if="hasData" class="fs_product_grid">
-            <div 
-                v-for="(stat, statKey) in component_data"
-                :key="statKey"
-                class="fs_product_item"
+            <router-link
+                v-for="(stat, productId) in component_data"
+                :key="productId"
+                :to="productLink(productId)"
+                class="fs_product_item fs_product_item_link"
             >
                 <p class="fs_product_label">{{ stat.title }}</p>
                 <p class="fs_product_count">{{ stat.count }}</p>
-            </div>
+            </router-link>
         </div>
         
         <div v-else class="fs_no_products">
@@ -26,6 +27,15 @@ export default {
         component_data: {
             type: Object,
             default: () => ({})
+        }
+    },
+    methods: {
+        // The same tickets the count covers: open and waiting for a reply
+        productLink(productId) {
+            return {
+                name: 'tickets',
+                query: { filter_type: 'simple', status_type: 'open', waiting_for_reply: 'yes', product_id: productId }
+            };
         }
     },
     computed: {

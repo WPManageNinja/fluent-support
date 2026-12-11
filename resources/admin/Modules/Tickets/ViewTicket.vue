@@ -382,6 +382,7 @@ export default {
             if (ticketId) {
                 this.doAction('ticket_view_exit', this.ticket.id);
                 this.switchingTicket = !!this.ticket.id;
+                this.ticketNotFound = '';
                 // The reply box, draft and AI panels belong to the ticket we left.
                 this._draftGeneration = (this._draftGeneration || 0) + 1;
                 this.draftData = null;
@@ -454,6 +455,7 @@ export default {
                     this.switchingTicket = false;
                     window.scrollTo(0, 0);
                 }
+                this.ticketNotFound = '';
                 this.ticket = response.ticket;
                 this.ticket.product_id = (this.ticket.product_id && this.ticket.product_id !== '0')
                     ? Number(this.ticket.product_id)
@@ -497,6 +499,13 @@ export default {
                     this.switchingTicket = false;
                     this.ticket = {};
                 }
+                // Deleted ticket: show the not-found page, unless it would discard a reply being written.
+                if (error?.code === 'fs_ticket_not_found' && !this.hasUnsentReply()) {
+                    this.ticket = {};
+                    this.ticketNotFound = this.$t('This ticket no longer exists.');
+                    this.$setTitle(this.$t('Ticket not found'));
+                    return;
+                }
                 this.$handleError(error);
             })
             .finally(() => {
@@ -526,6 +535,10 @@ export default {
                     this.showDraft = false;
                 }
             } catch (error) {
+                // fetchTicket() reports a deleted ticket; ignore late errors for a ticket already left.
+                if (error?.code === 'fs_ticket_not_found' || requestedTicketId !== this.ticket_id) {
+                    return;
+                }
                 this.$handleError(error);
             }
         },
@@ -722,8 +735,11 @@ export default {
                             position: "bottom-right",
                         });
                         this.$router.push({name: 'tickets'});
+                    })
+                    .catch((errors) => {
+                        this.$handleError(errors);
                     });
-            });
+            }).catch(() => {});
         },
 
         onResponseUpdated(updated) {
@@ -964,6 +980,11 @@ export default {
                 return;
             }
 
+            // On the not-found page there is no ticket to act on: only stepping and refresh.
+            if (this.ticketNotFound && !['ArrowDown', 'ArrowUp', 'KeyQ'].includes(code)) {
+                return;
+            }
+
             const action = keyActions[code];
             if (action) {
                 event.preventDefault();
@@ -1044,16 +1065,21 @@ export default {
             if (!box) {
                 return false;
             }
-            if (box.attachments && box.attachments.length) {
-                return true;
-            }
-            const body = String(box.response_body || '');
-            // A pasted screenshot or embed is a reply too, even with no text.
-            if (/<(img|video|audio|iframe|embed|object)\b/i.test(body)) {
-                return true;
-            }
-            const text = body.replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ').trim();
-            return text !== '';
+            const holdsReply = (content, attachments) => {
+                if (attachments && attachments.length) {
+                    return true;
+                }
+                const body = String(content || '');
+                // A pasted screenshot or embed is a reply too, even with no text.
+                if (/<(img|video|audio|iframe|embed|object)\b/i.test(body)) {
+                    return true;
+                }
+                return body.replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ').trim() !== '';
+            };
+            // While a scheduled reply is edited, the box keeps the agent's own reply aside.
+            const stashed = box.stashedComposer;
+            return holdsReply(box.response_body, box.attachments)
+                || !!stashed && holdsReply(stashed.body, stashed.attachments);
         },
 
         closeTicketFromShortcut() {

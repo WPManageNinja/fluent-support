@@ -151,7 +151,8 @@ export default {
             const routeName = this.$route.name;
             const savedRoute = this.$getData('routesData');
 
-            if (routeName !== 'tickets' || !savedRoute || Object.keys(savedRoute).length === 0) {
+            // A link that carries its own filters (dashboard tiles, reports) keeps them
+            if (routeName !== 'tickets' || Object.keys(this.$route.query).length || !savedRoute || Object.keys(savedRoute).length === 0) {
                 return;
             }
 

@@ -1,4 +1,5 @@
 import { createApp } from 'vue';
+import Application from '@/admin/Application.vue';
 import {
     ElLoading,
     ElMessage,
@@ -169,7 +170,7 @@ const icons = [
     WarningFilled
 ];
 
-const app = createApp({});
+const app = createApp(Application);
 
 const plugins = [
     ElLoading,

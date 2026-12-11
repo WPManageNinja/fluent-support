@@ -71,6 +71,7 @@ describe('customer page sanitizes third-party widget HTML', () => {
         app.config.globalProperties.$setTitle = () => {};
         app.config.globalProperties.$timeDiff = () => '';
         app.config.globalProperties.dateTimeFormat = () => '';
+        app.config.globalProperties.$siteFormat = (kind, fallback) => fallback;
         // Element Plus isn't installed here; a bare column would call its row slot without a row.
         app.component('el-table-column', { render: () => null });
         app.config.globalProperties.$handleError = () => {};

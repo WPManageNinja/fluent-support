@@ -15,7 +15,9 @@ import dayjs from 'dayjs';
 import relativeTime from 'dayjs/plugin/relativeTime';
 import utc from 'dayjs/plugin/utc';
 import isSameOrAfter from 'dayjs/plugin/isSameOrAfter';
-import 'dayjs/locale/en-gb';
+import { provideGlobalConfig } from 'element-plus';
+import { configureSiteDateLocale, siteCalendarLocale } from '@/admin/Bits/siteDate';
+import { siteFormat } from '@/common/wpDateFormat';
 
 // Ticket sources that have a bundled currentColor icon in Components/Icons.
 const SOURCE_ICONS = {
@@ -42,7 +44,7 @@ const SOURCE_NAMES = {
 dayjs.extend(relativeTime);
 dayjs.extend(utc);
 dayjs.extend(isSameOrAfter);
-dayjs.locale('en-gb');
+configureSiteDateLocale();
 
 const appStartTime = new Date();
 
@@ -57,6 +59,11 @@ export default class FluentFramework {
         this.$rest = Rest;
         this.appVars = window.fluentSupportAdmin;
         this.app = this.extendVueConstructor();
+
+        const calendarLocale = siteCalendarLocale();
+        if (calendarLocale) {
+            provideGlobalConfig({ locale: calendarLocale }, this.app, true);
+        }
     }
 
     extendVueConstructor() {
@@ -71,6 +78,7 @@ export default class FluentFramework {
                 longLocalDate: self.longLocalDate,
                 longLocalDateTime: self.longLocalDateTime,
                 dateTimeFormat: self.dateTimeFormat,
+                $siteFormat: siteFormat,
                 localDate: self.localDate,
                 ucFirst: self.ucFirst,
                 ucWords: self.ucWords,
@@ -402,11 +410,11 @@ export default class FluentFramework {
         if (!dateString) {
             return "";
         }
-        let format = "D MMM, YYYY";
+        let format = siteFormat('date', 'D MMM, YYYY');
         if (dayjs(dateString).isSame(new Date(), "year")) {
-            format = "D MMM";
+            format = siteFormat('short', 'D MMM');
             if (withTime) {
-                format = "D MMM, hh:mm a";
+                format += ', ' + siteFormat('time', 'hh:mm a');
             }
         }
 

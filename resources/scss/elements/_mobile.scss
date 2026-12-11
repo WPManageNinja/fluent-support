@@ -157,6 +157,15 @@
     }
 }
 
+// wp-admin tablets: the single ticket bleeds over both 20px gutters; with only the left one pulled back it left a 40px gap on the right.
+// The front-end agent portal bleeds its top bar instead, so it keeps its own wrapper rules.
+@media all and (min-width: 768px) and (max-width: 1024px) {
+    .wp-admin .fframe_body .fs_tickets_view_wrapper {
+        width: auto;
+        margin-inline: -20px;
+    }
+}
+
 // Tablets: more stat tiles per row on the Dashboard and Reports
 @media all and (min-width: 768px) and (max-width: 1024px) {
     .fs_dashboard_wrapper .fs_stats_grid {
@@ -798,6 +807,19 @@
             .el-input {
                 width: 100%;
             }
+        }
+
+        // Saved Replies: product filter shares the row with the search box.
+        .fs_saved_replies_product_filter {
+            flex: 1 1 120px;
+            width: auto;
+            min-width: 0;
+            margin-right: 0;
+        }
+
+        // Narrower search basis so both fit a 320px screen.
+        .fs_saved_replies_product_filter + .fs_table_search_field {
+            flex-basis: 160px;
         }
     }
 }

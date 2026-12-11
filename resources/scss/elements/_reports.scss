@@ -579,6 +579,54 @@
     width: 100%;
 }
 
+// Nested so the admin a:hover colour cannot win over color: inherit
+.fs_reports_wrapper {
+    .fs_stat_box_link {
+        color: inherit;
+        text-decoration: none;
+        cursor: pointer;
+
+        &:hover {
+            box-shadow: 0 0 0 1px var(--fs-stroke-soft, #E1E4EA);
+        }
+
+        &:focus-visible {
+            outline: none;
+            box-shadow: 0 0 0 1px var(--fs-stroke-strong, #0E121B), 0 0 0 4px var(--fs-shadow-soft, rgba(153, 160, 174, 0.16));
+        }
+    }
+
+    .fs_personal_performance_link {
+        color: inherit;
+        text-decoration: none;
+        border-radius: var(--fs-radius-sm, 4px);
+
+        &:hover .fs_personal_performance_value {
+            text-decoration: underline;
+        }
+
+        &:focus-visible {
+            outline: 2px solid var(--fs-stroke-strong, #0E121B);
+            outline-offset: 2px;
+        }
+    }
+}
+
+// Number then chevron, both in the number's colour
+.fs_personal_performance_value_link {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.fs_personal_performance_arrow {
+    flex-shrink: 0;
+
+    [dir="rtl"] & {
+        transform: scaleX(-1);
+    }
+}
+
 .fs_personal_performance_icon_label {
     display: flex;
     gap: 8px;

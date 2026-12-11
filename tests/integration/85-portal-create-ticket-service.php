@@ -135,6 +135,32 @@ return function () {
             FsTest::assert((string) $ticket->client_priority !== 'high', 'client_priority dropped, got ' . var_export($ticket->client_priority, true));
         });
 
+        FsTest::case('portal create: a value for an admin-only custom field is dropped', function () use ($createOnBehalf) {
+            if (!defined('FLUENTSUPPORTPRO')) {
+                FsTest::skip('Fluent Support Pro is not active');
+                return;
+            }
+
+            $original = \FluentSupport\App\Services\Helper::getOption('_ticket_custom_fields', []);
+            \FluentSupport\App\Services\Helper::updateOption('_ticket_custom_fields', [
+                ['slug' => 'cf_public_note', 'type' => 'text', 'label' => 'Public', 'admin_only' => 'no', 'required' => 'no', 'has_logics' => 'no'],
+                ['slug' => 'cf_internal_tier', 'type' => 'text', 'label' => 'Internal', 'admin_only' => 'yes', 'required' => 'no', 'has_logics' => 'no'],
+            ]);
+
+            try {
+                [$result, $ticket] = $createOnBehalf('admin-only-field', [
+                    'custom_data' => ['cf_public_note' => 'hello', 'cf_internal_tier' => 'vip'],
+                ]);
+                FsTest::assertHealthy($result, 'ticket with custom data');
+                $values = $ticket->customData('admin', false);
+            } finally {
+                \FluentSupport\App\Services\Helper::updateOption('_ticket_custom_fields', $original);
+            }
+
+            FsTest::assertSame('hello', $values['cf_public_note'] ?? null, 'public field kept');
+            FsTest::assert(!isset($values['cf_internal_tier']), 'admin-only field dropped, got ' . var_export($values['cf_internal_tier'] ?? null, true));
+        });
+
         FsTest::case('portal create: a filter cannot move an agent\'s ticket into a restricted mailbox', function () use ($switchTo, $agentUserId, $adminId, $createOnBehalf, $restrictedBox) {
             $reroute = function ($data) use ($restrictedBox) {
                 $data['mailbox_id'] = $restrictedBox->id;

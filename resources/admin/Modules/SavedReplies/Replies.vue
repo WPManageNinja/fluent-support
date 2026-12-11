@@ -20,6 +20,21 @@
                 <div class="fs_table_container">
                     <div class="fs_table_header">
                         <div class="fs_box_actions">
+                            <el-select
+                                v-model="product_id"
+                                clearable
+                                filterable
+                                :placeholder="$t('All Products')"
+                                class="fs_select_field fs_saved_replies_product_filter"
+                                @change="searchReplies"
+                            >
+                                <el-option
+                                    v-for="product in products"
+                                    :key="product.id"
+                                    :label="product.title"
+                                    :value="product.id"
+                                ></el-option>
+                            </el-select>
                             <div class="fs_ticket_orders fs_table_search_field">
                                 <el-input
                                     @keyup.enter="searchReplies"
@@ -258,6 +273,7 @@ export default {
             editing_reply: false,
             products: this.appVars.support_products,
             search: "",
+            product_id: null,
             shortcodes: {
                 "{{customer.first_name}}": "Customer First Name",
                 "{{customer.last_name}}": "Customer Last Name",
@@ -292,6 +308,7 @@ export default {
                 page: this.pagination.current_page,
                 per_page: this.pagination.per_page,
                 search: this.search,
+                product_id: this.product_id || "",
             })
                 .then((response) => {
                     this.replies = response.replies.data;

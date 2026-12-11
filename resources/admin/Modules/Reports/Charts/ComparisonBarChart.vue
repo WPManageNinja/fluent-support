@@ -28,7 +28,7 @@
 </template>
 
 <script type="text/babel">
-import echarts from "./echarts";
+import echarts, { tooltipLayout } from "./echarts";
 import Theme from "@/admin/Bits/Theme";
 import IconPack from "@/admin/Components/IconPack";
 
@@ -120,6 +120,7 @@ export default {
                 tooltip: {
                     trigger: "axis",
                     axisPointer: { type: "shadow" },
+                    ...tooltipLayout(),
                     backgroundColor: this.isDarkTheme ? "#253241" : "#ffffff",
                     borderColor: this.isDarkTheme ? "#2C3C4E" : "#c0c4ca",
                     borderWidth: 1,
